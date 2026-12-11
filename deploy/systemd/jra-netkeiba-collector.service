@@ -1,0 +1,11 @@
+[Unit]
+Description=Archive netkeiba race-day pages for every JRA race (independent of the weekend package)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/projects/keiba-prediction-jvn
+ExecStart=/usr/bin/python3 scripts/mini_raceday/netkeiba_collector.py --output-root %h/projects/keiba-prediction-jvn/data/netkeiba_archive
+Restart=on-failure
+RestartSec=120

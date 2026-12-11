@@ -14,6 +14,7 @@ data/processed/
 data/archive/
 data/packages/
 data/raceday/
+data/netkeiba_archive/
 data/locks/
 data/env/race-day.env
 data/shared/

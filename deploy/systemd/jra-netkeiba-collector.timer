@@ -1,0 +1,11 @@
+[Unit]
+Description=Start the netkeiba race-day archive collector every morning
+
+[Timer]
+# Runs daily so holiday (Monday etc.) race days are covered; non-race days exit after one race-list request.
+OnCalendar=*-*-* 08:30:00
+Persistent=true
+Unit=jra-netkeiba-collector.service
+
+[Install]
+WantedBy=timers.target

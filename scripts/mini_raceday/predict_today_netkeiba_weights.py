@@ -64,6 +64,19 @@ def racekey_to_netkeiba_id(race_key: str) -> str:
     return text[:4] + text[8:16]
 
 
+def decode_netkeiba_body(raw: bytes, content_type: str = "") -> str:
+    """netkeiba moved from EUC-JP to UTF-8; honour the declared charset instead of assuming one."""
+    match = re.search(r"charset=([\w-]+)", content_type or "", flags=re.IGNORECASE)
+    charset = match.group(1) if match else None
+    if charset is None:
+        meta = re.search(rb'<meta[^>]+charset="?([\w-]+)', raw[:2048], flags=re.IGNORECASE)
+        charset = meta.group(1).decode("ascii", errors="ignore") if meta else "utf-8"
+    try:
+        return raw.decode(charset)
+    except (LookupError, UnicodeDecodeError):
+        return raw.decode("utf-8", errors="replace")
+
+
 def fetch_html(url: str, cache_path: Path, use_cache: bool) -> str:
     if use_cache and cache_path.exists():
         return cache_path.read_text(encoding="utf-8")
@@ -77,7 +90,8 @@ def fetch_html(url: str, cache_path: Path, use_cache: bool) -> str:
     )
     with urlopen(req, timeout=20) as response:
         raw = response.read()
-    text = raw.decode("euc-jp", errors="replace")
+        content_type = response.headers.get("Content-Type", "")
+    text = decode_netkeiba_body(raw, content_type)
     cache_path.write_text(text, encoding="utf-8")
     return text
 

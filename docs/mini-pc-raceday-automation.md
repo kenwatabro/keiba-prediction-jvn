@@ -270,3 +270,26 @@ The automation layer should not know model internals. It should only coordinate 
 - state update
 
 Keeping this boundary small makes the mini PC operation stable even as the model and feature engineering change on the high-spec PC.
+
+## netkeiba Race-Day Archive (package-independent)
+
+`scripts/mini_raceday/netkeiba_collector.py` archives raw netkeiba pages for every JRA race on a date.
+It does not read the weekend package, so it keeps collecting on weeks when no JRA-VAN fetch or package build ran.
+Use it for same-day-only information that cannot be backfilled later; JRA-VAN accumulated data (`RACE`, `SLOP`, `WOOD`) can be fetched in bulk afterwards.
+
+- Race list: `race_list_sub.html?kaisai_date=YYYYMMDD` (non-race days return no races and the collector exits).
+- Entry page (`shutuba.html`): 60 / 30 / 10 minutes before post time (body weight, scratches, jockey, track condition).
+- Odds API (`api_get_jra_odds.html`, type 1 = win/place by default): 60 / 30 / 15 / 5 / 2 minutes before post time. Add `--odds-types 1,4,5` for umaren and wide.
+- Result page: from 10 minutes after post time, retried every 10 minutes until the payout table appears (give up after 180 minutes), then final odds.
+- Snapshots overdue after a late start: only the latest one per series runs; snapshots after post time are marked `missed`.
+- At least 3 seconds between requests.
+
+Output: `data/netkeiba_archive/YYYYMMDD/` with raw responses per race, `fetch_log.jsonl` (fetch time, minutes to post, URL, path) and `state.json` (resume after restart).
+
+Install:
+
+```bash
+cp deploy/systemd/jra-netkeiba-collector.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now jra-netkeiba-collector.timer
+```

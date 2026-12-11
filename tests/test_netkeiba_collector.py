@@ -1,0 +1,180 @@
+import json
+import sys
+import tempfile
+import unittest
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from urllib.error import URLError
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "scripts" / "mini_raceday"))
+
+from netkeiba_collector import (  # noqa: E402
+    JST,
+    Collector,
+    RaceEntry,
+    build_tasks,
+    decode_body,
+    load_state,
+    next_wake_at,
+    parse_race_list,
+    select_due_tasks,
+)
+
+
+RACE_LIST_PAGE = """
+<p class="RaceList_DataTitle"><small>5回</small> 中山 <small>3日目</small></p>
+<li class="RaceList_DataItem ">
+<a href="../race/shutuba.html?race_id=202606050311&rf=race_list" class="">
+<div class="Race_Num"><span>11R</span></div>
+<div class="RaceList_ItemContent">
+<div class="RaceList_ItemTitle"><span class="ItemTitle">常総S</span></div>
+<div class="RaceData">
+<span class="RaceList_Itemtime">15:30 </span>
+<span class="RaceList_ItemLong Turf">芝1800m</span>
+<span class="RaceList_Itemnumber">16頭 </span>
+</div></div></a>
+<a href="../race/movie.html?race_id=202606050311&rf=race_list" class="LinkIconRaceMovie"></a>
+</li>
+<li class="RaceList_DataItem ">
+<a href="../race/result.html?race_id=202606050301&rf=race_list" class="">
+<div class="RaceList_ItemTitle"><span class="ItemTitle">2歳未勝利</span></div>
+<div class="RaceData">
+<span class="RaceList_Itemtime">9:55 </span>
+<span class="RaceList_ItemLong Dart">ダ1200m</span>
+<span class="RaceList_Itemnumber">16頭 </span>
+</div></a>
+</li>
+"""
+
+
+def race(race_id: str, hh: int, mm: int) -> RaceEntry:
+    return RaceEntry(race_id, int(race_id[-2:]), datetime(2026, 12, 12, hh, mm, tzinfo=JST), "", "", 16)
+
+
+class ParseTests(unittest.TestCase):
+    def test_parse_race_list_reads_shutuba_and_result_links_sorted_by_post_time(self):
+        races = parse_race_list(RACE_LIST_PAGE, date(2026, 12, 12))
+        self.assertEqual([entry.race_id for entry in races], ["202606050301", "202606050311"])
+        self.assertEqual(races[0].post_time, datetime(2026, 12, 12, 9, 55, tzinfo=JST))
+        self.assertEqual(races[1].title, "常総S")
+        self.assertEqual(races[1].course, "芝1800m")
+        self.assertEqual(races[1].runners, 16)
+
+    def test_parse_race_list_returns_empty_for_non_race_day(self):
+        self.assertEqual(parse_race_list("<div class='RaceList_Box'></div>", date(2026, 12, 14)), [])
+
+    def test_decode_body_honours_utf8_and_euc_jp(self):
+        text = "<meta charset=\"utf-8\">ダノン"
+        self.assertEqual(decode_body(text.encode("utf-8"), "text/html; charset=UTF-8"), text)
+        self.assertEqual(decode_body("ダノン".encode("euc-jp"), "text/html; charset=EUC-JP"), "ダノン")
+        self.assertEqual(decode_body(text.encode("utf-8"), ""), text)
+
+
+class ScheduleTests(unittest.TestCase):
+    def setUp(self):
+        self.races = [race("202606050301", 9, 55), race("202606050311", 15, 30)]
+        self.tasks = build_tasks(self.races, shutuba_offsets=(-60, -10), odds_offsets=(-30, -5), odds_types=("1",))
+        self.state = load_state(Path("/nonexistent/state.json"), self.tasks)
+
+    def task_ids(self, tasks):
+        return [task.task_id for task in tasks]
+
+    def test_nothing_due_before_first_offset(self):
+        now = datetime(2026, 12, 12, 8, 50, tzinfo=JST)
+        self.assertEqual(select_due_tasks(self.tasks, self.state, now), [])
+        self.assertEqual(next_wake_at(self.tasks, self.state), datetime(2026, 12, 12, 8, 55, tzinfo=JST))
+
+    def test_late_start_runs_only_latest_snapshot_and_marks_past_races_missed(self):
+        now = datetime(2026, 12, 12, 15, 26, tzinfo=JST)
+        due = select_due_tasks(self.tasks, self.state, now)
+        self.assertEqual(
+            self.task_ids(due),
+            [
+                "202606050301:result:+10",
+                "202606050311:shutuba:-10",
+                "202606050311:odds:t1:-5",
+            ],
+        )
+        statuses = {task_id: value["status"] for task_id, value in self.state["tasks"].items()}
+        self.assertEqual(statuses["202606050301:shutuba:-60"], "missed")
+        self.assertEqual(statuses["202606050301:odds:t1:-5"], "missed")
+        self.assertEqual(statuses["202606050311:shutuba:-60"], "superseded")
+        self.assertEqual(statuses["202606050311:odds:t1:-30"], "superseded")
+
+
+class FakeFetch:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.urls = []
+
+    def __call__(self, url):
+        self.urls.append(url)
+        response = self.responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+
+class CollectorTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.day_dir = Path(self.tmp.name) / "20261212"
+        self.race = race("202606050311", 15, 30)
+        self.now = datetime(2026, 12, 12, 15, 40, tzinfo=JST)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def result_task(self):
+        tasks = build_tasks([self.race], shutuba_offsets=(), odds_offsets=(), odds_types=())
+        state = load_state(self.day_dir / "state.json", tasks)
+        return tasks[0], state["tasks"][tasks[0].task_id]
+
+    def test_unconfirmed_result_is_discarded_and_retried(self):
+        task, task_state = self.result_task()
+        fetch = FakeFetch([(b"<html>no payout</html>", "text/html; charset=utf-8")])
+        Collector(self.day_dir, fetch, now_fn=lambda: self.now).run_task(task, task_state)
+        self.assertEqual(task_state["status"], "retrying")
+        self.assertEqual(task_state["next_attempt_at"], (self.now + timedelta(minutes=10)).isoformat())
+        self.assertEqual(list((self.day_dir / "202606050311").glob("result_*.html")), [])
+
+    def test_final_result_saves_page_and_final_odds_with_log(self):
+        task, task_state = self.result_task()
+        fetch = FakeFetch(
+            [
+                ('<table class="Payout_Detail_Table">'.encode("utf-8"), "text/html; charset=utf-8"),
+                (b'{"status":"result"}', "application/json"),
+            ]
+        )
+        Collector(self.day_dir, fetch, now_fn=lambda: self.now).run_task(task, task_state)
+        self.assertEqual(task_state["status"], "done")
+        self.assertEqual(
+            task_state["paths"],
+            ["202606050311/result_p010_154000.html", "202606050311/odds_t1_final_154000.json"],
+        )
+        log = [json.loads(line) for line in (self.day_dir / "fetch_log.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([entry["kind"] for entry in log], ["result", "odds_final"])
+        self.assertEqual(log[0]["minutes_to_post"], -10.0)
+
+    def test_result_gives_up_after_limit(self):
+        task, task_state = self.result_task()
+        late = self.race.post_time + timedelta(minutes=175)
+        fetch = FakeFetch([URLError("down")])
+        Collector(self.day_dir, fetch, now_fn=lambda: late).run_task(task, task_state)
+        self.assertEqual(task_state["status"], "failed")
+
+    def test_pre_race_fetch_error_backs_off(self):
+        tasks = build_tasks([self.race], shutuba_offsets=(-10,), odds_offsets=(), odds_types=())
+        state = load_state(self.day_dir / "state.json", tasks)
+        task = tasks[0]
+        now = datetime(2026, 12, 12, 15, 21, tzinfo=JST)
+        Collector(self.day_dir, FakeFetch([URLError("down")]), now_fn=lambda: now).run_task(task, state["tasks"][task.task_id])
+        self.assertEqual(state["tasks"][task.task_id]["status"], "pending")
+        self.assertEqual(select_due_tasks(tasks, state, now + timedelta(seconds=30)), [])
+        self.assertEqual(select_due_tasks(tasks, state, now + timedelta(seconds=61)), [task])
+
+
+if __name__ == "__main__":
+    unittest.main()
