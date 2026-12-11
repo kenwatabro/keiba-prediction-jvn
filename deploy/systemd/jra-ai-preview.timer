@@ -1,0 +1,10 @@
+[Unit]
+Description=Morning provisional AI predictions on race days (Sat/Sun 08:10)
+
+[Timer]
+OnCalendar=Sat,Sun *-*-* 08:10:00
+Persistent=true
+Unit=jra-ai-preview.service
+
+[Install]
+WantedBy=timers.target

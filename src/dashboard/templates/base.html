@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="競馬AI">
+<script>document.documentElement.dataset.theme = localStorage.getItem("keiba-theme") || "dark";</script>
+<link rel="stylesheet" href="/static/style.css?v=1">
+<title>{% block title %}競馬AIダッシュボード{% endblock %}</title>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <a class="logo" href="/"><b>UMA</b>AI STABLE</a>
+    <nav class="tabs">{% for key, href, label in TABS %}<a href="{{ href }}{% if day is defined and key in ('today','jockeys') %}?d={{ day.day.isoformat() }}{% endif %}" class="{{ 'on' if tab == key }}">{{ label }}</a>{% endfor %}</nav>
+    <span class="sp"></span>
+    <span class="subtle mono hide-sm">{{ now.strftime('%m/%d %H:%M') }}</span>
+    <button class="iconbtn" id="theme" type="button" aria-label="ライトとダークを切り替える">◐</button>
+  </div>
+  {% if day is defined and tab in ('today', 'jockeys') %}
+  <div class="days">{% for d in days %}<a href="{{ '/jockeys' if tab == 'jockeys' else '/' }}?d={{ d.isoformat() }}" class="{{ 'on' if d == day.day }}">{{ d|jdate }}</a>{% endfor %}</div>
+  {% endif %}
+</header>
+<main>
+{% block main %}{% endblock %}
+<p class="foot">{{ now.strftime('%Y-%m-%d %H:%M') }} 表示。予想・オッズ・結果は自動の収集と予測が保存したファイルをそのまま読んでいます。ランクはその日の出走馬の中での位置です。</p>
+</main>
+<script>
+document.getElementById("theme").addEventListener("click", () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t; localStorage.setItem("keiba-theme", t);
+});
+document.querySelectorAll("svg.spark[data-v]").forEach((svg) => {
+  const v = svg.dataset.v.split(",").map(Number).filter((x) => x > 0);
+  if (v.length < 2) return;
+  const w = 90, h = 24, lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
+  const pts = v.map((x, i) => `${(i / (v.length - 1)) * (w - 4) + 2},${2 + ((x - lo) / span) * (h - 4)}`);
+  const down = v[v.length - 1] < v[0];  // オッズが下がった = 人気が上がった
+  svg.innerHTML = `<polyline fill="none" stroke-width="1.6" stroke="var(${down ? "--up" : "--ink3"})" points="${pts.join(" ")}"/>`;
+});
+</script>
+</body>
+</html>

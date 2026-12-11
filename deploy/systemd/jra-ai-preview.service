@@ -1,0 +1,9 @@
+[Unit]
+Description=Morning provisional AI predictions for every race of the day (dashboard, no Discord)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/keiba-prediction-jvn
+Environment=TZ=Asia/Tokyo PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 scripts/mini_raceday/preview_predictions.py --env-file %h/projects/keiba-prediction-jvn/data/env/race-day.env
+TimeoutStartSec=1800

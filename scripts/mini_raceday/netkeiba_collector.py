@@ -41,11 +41,15 @@ USER_AGENT = (
 )
 RACE_LIST_URL = "https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={date}"
 SHUTUBA_URL = "https://race.netkeiba.com/race/shutuba.html?race_id={race_id}"
+PAST_URL = "https://race.netkeiba.com/race/shutuba_past.html?race_id={race_id}"
 RESULT_URL = "https://race.netkeiba.com/race/result.html?race_id={race_id}"
 ODDS_URL = "https://race.netkeiba.com/api/api_get_jra_odds.html?race_id={race_id}&type={odds_type}&action=init"
 
 DEFAULT_SHUTUBA_OFFSETS = (-60, -30, -10)
 DEFAULT_ODDS_OFFSETS = (-60, -30, -15, -5, -2)
+# The past-five-runs page only changes with scratches or jockey changes, so one early copy
+# (fetched as soon as the collector starts in the morning) feeds the dashboard's pace view.
+DEFAULT_PAST_OFFSETS = (-720,)
 DEFAULT_ODDS_TYPES = ("1",)
 RESULT_FIRST_OFFSET = 10
 RESULT_RETRY_MINUTES = 10
@@ -67,7 +71,7 @@ class RaceEntry:
 @dataclass(frozen=True)
 class Task:
     race_id: str
-    kind: str  # "shutuba", "odds", "result"
+    kind: str  # "shutuba", "past", "odds", "result"
     offset_minutes: int
     due_at: datetime
     post_time: datetime
@@ -146,9 +150,12 @@ def build_tasks(
     shutuba_offsets: tuple[int, ...] = DEFAULT_SHUTUBA_OFFSETS,
     odds_offsets: tuple[int, ...] = DEFAULT_ODDS_OFFSETS,
     odds_types: tuple[str, ...] = DEFAULT_ODDS_TYPES,
+    past_offsets: tuple[int, ...] = DEFAULT_PAST_OFFSETS,
 ) -> list[Task]:
     tasks: list[Task] = []
     for race in races:
+        for offset in past_offsets:
+            tasks.append(Task(race.race_id, "past", offset, race.post_time + timedelta(minutes=offset), race.post_time))
         for offset in shutuba_offsets:
             tasks.append(Task(race.race_id, "shutuba", offset, race.post_time + timedelta(minutes=offset), race.post_time))
         for odds_type in odds_types:
@@ -302,9 +309,10 @@ class Collector:
         task_state["attempts"] = int(task_state.get("attempts", 0)) + 1
         task_state["last_attempt_at"] = now.isoformat()
         try:
-            if task.kind == "shutuba":
-                url = SHUTUBA_URL.format(race_id=task.race_id)
-                path, _ = self.fetch_and_save(url, race_dir / f"shutuba_{offset_label(task.offset_minutes)}_{stamp}.html", task.race_id, task.kind, task)
+            if task.kind in ("shutuba", "past"):
+                url = (SHUTUBA_URL if task.kind == "shutuba" else PAST_URL).format(race_id=task.race_id)
+                name = f"{task.kind}_{offset_label(task.offset_minutes)}_{stamp}.html"
+                path, _ = self.fetch_and_save(url, race_dir / name, task.race_id, task.kind, task)
                 task_state["paths"].append(str(path.relative_to(self.day_dir)))
                 task_state["status"] = "done"
             elif task.kind == "odds":
@@ -421,6 +429,7 @@ def run(args: argparse.Namespace) -> int:
             shutuba_offsets=tuple(args.shutuba_offsets),
             odds_offsets=tuple(args.odds_offsets),
             odds_types=tuple(args.odds_types),
+            past_offsets=tuple(args.past_offsets),
         )
         state_path = day_dir / "state.json"
         state = load_state(state_path, tasks)
@@ -463,6 +472,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--lock-file", default=None)
     parser.add_argument("--shutuba-offsets", type=parse_int_list, default=list(DEFAULT_SHUTUBA_OFFSETS), help="Minutes relative to post time, comma separated.")
     parser.add_argument("--odds-offsets", type=parse_int_list, default=list(DEFAULT_ODDS_OFFSETS), help="Minutes relative to post time, comma separated.")
+    parser.add_argument("--past-offsets", type=parse_int_list, default=list(DEFAULT_PAST_OFFSETS), help="Minutes relative to post time for shutuba_past.html, comma separated; empty to skip.")
     parser.add_argument(
         "--odds-types",
         type=lambda text: [value.strip() for value in text.split(",") if value.strip()],

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="grid g4" style="margin-bottom:14px">
+  <div class="stat"><div class="k">確定したレース</div><div class="v">{{ total.settled }}</div><div class="n">AI予想のあるレース {{ total.races }}</div></div>
+  <div class="stat"><div class="k">AI◎の勝率</div><div class="v">{{ total.win_rate|pct(1) }}</div><div class="n">{{ total.win }} 勝</div></div>
+  <div class="stat"><div class="k">AI◎の複勝率</div><div class="v">{{ total.top3_rate|pct(1) }}</div><div class="n">{{ total.top3 }} 回</div></div>
+  <div class="stat"><div class="k">◎単勝の回収率</div><div class="v {{ 'up' if total.roi and total.roi >= 1 }}">{{ total.roi|pct }}</div><div class="n">{{ total.stake }}円 → {{ total.payout|round|int }}円</div></div>
+</div>
+<section class="panel">
+  <h2>日ごとの成績 <small>結果は netkeiba の収集を始めた 2026-12-12 以降だけ</small></h2>
+  <table>
+    <thead><tr><th>日付</th><th>開催</th><th class="r">レース</th><th class="r">確定</th><th class="r">◎勝</th><th class="r">◎複勝圏</th><th class="r">勝ち馬がAI上位3頭</th><th class="r">◎単勝回収率</th></tr></thead>
+    <tbody>
+    {% for day, s in rows %}
+      <tr>
+        <td><a href="/?d={{ day.day.isoformat() }}" style="font-weight:700">{{ day.day|jdate }}</a> <span class="subtle">{{ day.day.year }}</span></td>
+        <td class="muted">{{ day.venues|join('・') }}</td>
+        <td class="r mono">{{ s.races }}</td><td class="r mono">{{ s.settled }}</td>
+        <td class="r mono">{{ s.win }}</td><td class="r mono">{{ s.top3 }}</td><td class="r mono">{{ s.top3_box_hit }}</td>
+        <td class="r mono {{ 'up' if s.roi and s.roi >= 1 }}">{{ s.roi|pct }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

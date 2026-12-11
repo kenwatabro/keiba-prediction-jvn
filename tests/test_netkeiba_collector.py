@@ -75,7 +75,7 @@ class ParseTests(unittest.TestCase):
 class ScheduleTests(unittest.TestCase):
     def setUp(self):
         self.races = [race("202606050301", 9, 55), race("202606050311", 15, 30)]
-        self.tasks = build_tasks(self.races, shutuba_offsets=(-60, -10), odds_offsets=(-30, -5), odds_types=("1",))
+        self.tasks = build_tasks(self.races, shutuba_offsets=(-60, -10), odds_offsets=(-30, -5), odds_types=("1",), past_offsets=())
         self.state = load_state(Path("/nonexistent/state.json"), self.tasks)
 
     def task_ids(self, tasks):
@@ -128,7 +128,7 @@ class CollectorTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def result_task(self):
-        tasks = build_tasks([self.race], shutuba_offsets=(), odds_offsets=(), odds_types=())
+        tasks = build_tasks([self.race], shutuba_offsets=(), odds_offsets=(), odds_types=(), past_offsets=())
         state = load_state(self.day_dir / "state.json", tasks)
         return tasks[0], state["tasks"][tasks[0].task_id]
 
@@ -166,7 +166,7 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(task_state["status"], "failed")
 
     def test_pre_race_fetch_error_backs_off(self):
-        tasks = build_tasks([self.race], shutuba_offsets=(-10,), odds_offsets=(), odds_types=())
+        tasks = build_tasks([self.race], shutuba_offsets=(-10,), odds_offsets=(), odds_types=(), past_offsets=())
         state = load_state(self.day_dir / "state.json", tasks)
         task = tasks[0]
         now = datetime(2026, 12, 12, 15, 21, tzinfo=JST)
@@ -174,6 +174,19 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(state["tasks"][task.task_id]["status"], "pending")
         self.assertEqual(select_due_tasks(tasks, state, now + timedelta(seconds=30)), [])
         self.assertEqual(select_due_tasks(tasks, state, now + timedelta(seconds=61)), [task])
+
+
+    def test_past_page_is_fetched_once_early(self):
+        tasks = build_tasks([self.race], shutuba_offsets=(), odds_offsets=(), odds_types=(), past_offsets=(-720,))
+        past = [task for task in tasks if task.kind == "past"]
+        self.assertEqual(len(past), 1)
+        state = load_state(self.day_dir / "state.json", tasks)
+        morning = datetime(2026, 12, 12, 8, 30, tzinfo=JST)
+        self.assertEqual(select_due_tasks(tasks, state, morning), past)
+        fetch = FakeFetch([(b"<html>past</html>", "text/html; charset=UTF-8")])
+        Collector(self.day_dir, fetch, now_fn=lambda: morning).run_task(past[0], state["tasks"][past[0].task_id])
+        self.assertIn("shutuba_past.html?race_id=202606050311", fetch.urls[0])
+        self.assertEqual(state["tasks"][past[0].task_id]["paths"], ["202606050311/past_m720_083000.html"])
 
 
 if __name__ == "__main__":

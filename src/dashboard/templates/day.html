@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block main %}
+<div class="grid g4" style="margin-bottom:14px">
+  <div class="stat"><div class="k">開催</div><div class="v">{{ day.day|jdate }}</div><div class="n">{{ day.venues|join('・') or 'データなし' }} · {{ day.races|length }}レース</div></div>
+  <div class="stat"><div class="k">AI◎の勝率</div><div class="v">{{ score.win_rate|pct }}</div><div class="n">{{ score.win }} / {{ score.settled }} 確定</div></div>
+  <div class="stat"><div class="k">AI◎の複勝率</div><div class="v">{{ score.top3_rate|pct }}</div><div class="n">勝ち馬がAI上位3頭に: {{ score.top3_box_hit }}</div></div>
+  <div class="stat"><div class="k">◎単勝の回収率</div><div class="v {{ 'up' if score.roi and score.roi >= 1 else '' }}">{{ score.roi|pct }}</div><div class="n">各100円・確定オッズ</div></div>
+</div>
+
+{% if next_race %}{% set top = next_race.top %}
+<a class="spot" href="/race/{{ next_race.race_key }}">
+  <div><div class="subtle">次のレース</div><div class="big">{{ next_race.label }}</div></div>
+  <div><div style="font-weight:800;font-size:17px">{{ next_race.name }} {{ m.grade(next_race) }}</div>
+    <div class="muted">{{ next_race.post_time }} 発走 · {{ m.surface(next_race) }} {% if next_race.pace and next_race.pace.pace %}<span class="chip {{ next_race.pace.pace }}">{{ next_race.pace.pace }}ペース予想</span>{% endif %}</div></div>
+  <div style="text-align:right">{% if top %}<div class="subtle">AI本命</div><div style="font-weight:800">{{ m.waku(top.waku, top.umaban) }} {{ top.name }}</div><div class="subtle">勝率 {{ top.prob|pct(1) }}</div>{% endif %}<span class="chip live">{{ states[next_race.race_key] }}</span></div>
+</a>
+{% endif %}
+
+{% if not day.races %}
+<div class="panel">この日のデータはまだありません。金曜のパッケージか netkeiba の収集が入ると表示されます。</div>
+{% endif %}
+
+<div class="venues">
+{% for venue in day.venues %}
+  <section class="venue">
+    <h3>{{ venue }} <span class="subtle">{{ day.by_venue(venue)|length }}R</span></h3>
+    {% for race in day.by_venue(venue) %}{% set top = race.top %}{% set st = states[race.race_key] %}
+    <a class="rtile" href="/race/{{ race.race_key }}">
+      <div class="rn">{{ race.race_num }}R<small>{{ race.post_time }}</small></div>
+      <div style="min-width:0">
+        <div class="nm">{{ race.name or '—' }}</div>
+        <div class="meta">{{ m.grade(race) }}{{ m.surface(race) }}<span>{{ race.active_runners|length }}頭</span>
+          {% if race.pace and race.pace.pace %}<span class="chip {{ race.pace.pace }}">{{ race.pace.pace }}</span>{% endif %}
+          {% if st == '確定' %}<span class="chip done">確定</span>{% elif st %}<span class="chip live">{{ st }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="pick">
+        {% if top %}<span class="subtle">◎ {{ top.umaban }}番{% if race.stage == '朝の暫定' %}·暫定{% endif %}</span><b>{{ top.name }}</b>
+          {% if top.result %}{{ m.finish(top) }}{% if top.result.rank == 1 %} <span class="chip hit">的中</span>{% endif %}{% else %}<span class="subtle mono">{{ top.prob|pct(1) }}</span>{% endif %}
+        {% else %}<span class="subtle">予想待ち</span>{% endif %}
+      </div>
+    </a>
+    {% endfor %}
+  </section>
+{% endfor %}
+</div>
+{% if day.package %}<p class="subtle">出馬表と過去の成績: {{ day.package.name }}(金曜のパッケージ)</p>{% endif %}
+{% endblock %}

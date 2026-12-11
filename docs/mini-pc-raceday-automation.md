@@ -307,3 +307,17 @@ and writes `data/netkeiba_archive/YYYYMMDD/compare/` (card, per-column summary, 
 
 First check, 2026-12-12 (36 races, 482 runners incl. one scratched): all 27 columns matched 100%.
 TrackCD values for inner/outer switch courses, Niigata straight and jump variants other than 芝→ダート are not yet confirmed and parse as blank.
+
+## Dashboard and Morning Preview
+
+The collector also saves `shutuba_past.html` (past five runs, running style) once per race at startup (`past_m720_*.html`).
+`jra-ai-preview.timer` (Sat/Sun 08:10) predicts every race of the day from the package without body weights and writes
+`data/raceday/YYYYMMDD/preview/` (no Discord). `jra-keiba-dashboard.service` serves the read-only dashboard on 127.0.0.1:8772,
+published to the tailnet with `tailscale serve`. See `docs/dashboard.md`.
+
+```bash
+venv/bin/pip install -r requirements-dashboard.txt
+cp deploy/systemd/jra-ai-preview.{service,timer} deploy/systemd/jra-keiba-dashboard.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now jra-ai-preview.timer jra-keiba-dashboard.service
+```

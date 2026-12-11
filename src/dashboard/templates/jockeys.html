@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block main %}
+<section class="panel">
+  <h2>騎手 <small>{{ day.day|jdate }} · 今日の成績順(同じなら AI の見込み勝利数順)</small></h2>
+  <table>
+    <thead><tr><th>騎手</th><th title="過去の勝率(平滑化)のその日の中での位置">腕前</th><th class="r">騎乗</th><th class="r">勝</th><th class="r">複勝圏</th><th class="r" title="今日の騎乗馬の AI 勝率の合計">見込み勝利</th><th class="r">AI◎</th><th>今日の騎乗</th></tr></thead>
+    <tbody>
+    {% for j in lines %}
+      <tr>
+        <td style="font-weight:700;white-space:nowrap">{{ j.name }}</td>
+        <td>{{ m.rank(j.season_grade) }} <span class="subtle mono">{{ j.season_win|pct(1) }}</span></td>
+        <td class="r mono">{{ j.rides|length }}</td>
+        <td class="r mono {{ 'up' if j.wins }}">{{ j.wins }}</td>
+        <td class="r mono">{{ j.top3 }}<span class="subtle">/{{ j.finished }}</span></td>
+        <td class="r mono">{{ j.expected_wins|num(2) }}</td>
+        <td class="r mono">{{ j.ai_tops or '' }}</td>
+        <td><div class="tags" style="margin:0">{% for race, r in j.rides %}
+          <a class="chip" href="/race/{{ race.race_key }}#h{{ r.umaban }}" title="{{ race.label }} {{ r.name }}">{{ race.venue[:1] }}{{ race.race_num }}{% if r.mark %} {{ r.mark }}{% endif %}{% if r.result and r.result.rank %} → {{ r.result.rank }}着{% endif %}</a>
+        {% endfor %}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

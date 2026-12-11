@@ -1,0 +1,15 @@
+[Unit]
+Description=keiba dashboard (AI marks, status ranks, pace view; reads files only. 127.0.0.1:8772)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/projects/keiba-prediction-jvn
+Environment=TZ=Asia/Tokyo PYTHONUNBUFFERED=1
+ExecStart=%h/projects/keiba-prediction-jvn/venv/bin/uvicorn dashboard.app:app --app-dir src --host 127.0.0.1 --port 8772 --timeout-graceful-shutdown 3
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

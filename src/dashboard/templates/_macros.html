@@ -1,0 +1,26 @@
+{% macro waku(w, n) -%}<span class="waku w{{ w or 0 }}">{{ n }}</span>{%- endmacro %}
+
+{% macro rank(g) -%}<span class="rank r{{ g or 'N' }}">{{ g or '?' }}</span>{%- endmacro %}
+
+{% macro mark(r) -%}{% if r.mark %}<span class="mark m{{ r.ai_rank }}">{{ r.mark }}</span>{% else %}<span class="mark"></span>{% endif %}{%- endmacro %}
+
+{% macro form(label) -%}
+{%- set arrows = {'絶好調': '⬆', '好調': '↗', '普通': '➡', '不調': '↘', '絶不調': '⬇', '未知': '?'} -%}
+<span class="form {{ label }}"><span class="arrow">{{ arrows.get(label, '?') }}</span>{{ label }}</span>
+{%- endmacro %}
+
+{% macro surface(race) -%}
+{% if race.surface == '芝' %}<span class="chip turf">芝{{ race.distance or '' }}</span>{% elif race.surface == 'ダ' %}<span class="chip dirt">ダ{{ race.distance or '' }}</span>{% elif race.surface %}<span class="chip">{{ race.surface }}{{ race.distance or '' }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro grade(race) -%}
+{% if race.grade == 'G1' %}<span class="chip g1">G1</span>{% elif race.grade == 'G2' %}<span class="chip g2">G2</span>{% elif race.grade == 'G3' %}<span class="chip g3">G3</span>{% elif race.grade %}<span class="chip l">{{ race.grade }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro finish(r) -%}
+{% if r.result %}{% if r.result.rank %}<span class="result {{ 'r1' if r.result.rank == 1 }}">{{ r.result.rank }}着</span>{% else %}<span class="chip">{{ r.result.rank_text }}</span>{% endif %}{% endif %}
+{%- endmacro %}
+
+{% macro runs(list) -%}
+<span class="runs">{% for run in list %}<span class="{{ 'f%d' % run.finish if run.finish and run.finish <= 3 }}" title="{{ run.date }} {{ run.venue }} {{ run.race_name }} {{ run.surface }}{{ run.distance }} {{ run.field_size }}頭{{ run.ninki }}人気 通過{{ run.passing|join('-') }} 上がり{{ run.last3f }}">{{ run.finish or '×' }}</span>{% endfor %}</span>
+{%- endmacro %}

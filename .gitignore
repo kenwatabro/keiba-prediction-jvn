@@ -28,6 +28,7 @@ docs/*
 !docs/system-overview.md
 !docs/weekend-operations-flow.md
 !docs/mini-pc-raceday-automation.md
+!docs/dashboard.md
 doc/
 
 References/
