@@ -293,3 +293,17 @@ cp deploy/systemd/jra-netkeiba-collector.{service,timer} ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now jra-netkeiba-collector.timer
 ```
+
+## JV-Link / netkeiba Parallel Run (December 2026)
+
+`src/netkeiba/shutuba.py` parses netkeiba entry pages into the JV-Link card columns used by `prediction_base_weekend.csv`
+(race: JyoCD, Kaiji, Nichiji, RaceNum, YoubiCD, GradeCD, JyuryoCD, JyokenCD1-5, Kyori, TrackCD, CourseKubunCD, HassoTime, TorokuTosu;
+horse: Wakuban, KettoNum, UmaKigoCD, SexCD, Barei, TozaiCD, ChokyosiCode, Futan, KisyuCode, MinaraiCD).
+Blinker, HinsyuCD, KeiroCD and BanusiCode are not on the free entry page.
+
+`scripts/mini_raceday/compare_netkeiba_card.py` compares the earliest collector snapshot (closest to the Friday package) with the active package
+and writes `data/netkeiba_archive/YYYYMMDD/compare/` (card, per-column summary, mismatching rows). It runs daily at 18:30 via
+`jra-netkeiba-card-compare.timer` and exits quietly when there are no pages or the package has no rows for the date.
+
+First check, 2026-12-12 (36 races, 482 runners incl. one scratched): all 27 columns matched 100%.
+TrackCD values for inner/outer switch courses, Niigata straight and jump variants other than 芝→ダート are not yet confirmed and parse as blank.

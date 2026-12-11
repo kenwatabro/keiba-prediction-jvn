@@ -1,0 +1,7 @@
+[Unit]
+Description=Compare the netkeiba race card with the active JV-Link package (parallel run)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/keiba-prediction-jvn
+ExecStart=/usr/bin/python3 scripts/mini_raceday/compare_netkeiba_card.py --env-file %h/projects/keiba-prediction-jvn/data/env/race-day.env --archive-root %h/projects/keiba-prediction-jvn/data/netkeiba_archive

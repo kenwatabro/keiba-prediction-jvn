@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily netkeiba vs JV-Link card comparison after racing
+
+[Timer]
+OnCalendar=*-*-* 18:30:00
+Persistent=true
+Unit=jra-netkeiba-card-compare.service
+
+[Install]
+WantedBy=timers.target
