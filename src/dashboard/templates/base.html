@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="競馬AI">
 <script>document.documentElement.dataset.theme = localStorage.getItem("keiba-theme") || "dark";</script>
-<link rel="stylesheet" href="/static/style.css?v=2">
+<link rel="stylesheet" href="/static/style.css?v=3">
 <title>{% block title %}競馬AIダッシュボード{% endblock %}</title>
 </head>
 <body>
@@ -21,8 +21,18 @@
     <button class="iconbtn" id="theme" type="button" aria-label="ライトとダークを切り替える" title="テーマ切替">◐</button>
   </div>
   {% if day is defined and tab in ('today', 'jockeys') %}
+  {% set base_href = '/jockeys' if tab == 'jockeys' else '/' %}
+  {% set recent = days[:6] %}
   <div class="days-wrap">
-    <div class="days" aria-label="開催日">{% for d in days %}{% set wd = d.weekday() %}<a href="{{ '/jockeys' if tab == 'jockeys' else '/' }}?d={{ d.isoformat() }}" class="{{ 'on ' if d == day.day }}{{ 'sun' if wd == 6 else ('sat' if wd == 5 else '') }}">{{ d|jdate }}</a>{% endfor %}</div>
+    <div class="days" aria-label="開催日">
+      {%- for d in recent %}{% set wd = d.weekday() %}<a href="{{ base_href }}?d={{ d.isoformat() }}" class="{{ 'on ' if d == day.day }}{{ 'sun' if wd == 6 else ('sat' if wd == 5 else '') }}">{{ d|jdate }}</a>{% endfor -%}
+    </div>
+    {% if days|length > recent|length %}
+    <select class="days-more" aria-label="それ以前の開催日" onchange="if (this.value) location.href = '{{ base_href }}?d=' + this.value">
+      <option value="">それ以前 ▾</option>
+      {% for d in days[recent|length:] %}<option value="{{ d.isoformat() }}" {{ 'selected' if d == day.day }}>{{ d|jdate }}</option>{% endfor %}
+    </select>
+    {% endif %}
   </div>
   {% endif %}
 </header>
@@ -42,6 +52,12 @@
     document.documentElement.dataset.theme = t;
     localStorage.setItem("keiba-theme", t);
     syncIcon();
+  });
+
+  // Keep the selected day / race visible in horizontally scrolling strips (narrow screens).
+  document.querySelectorAll(".days a.on, .rnav a.on").forEach((el) => {
+    const strip = el.parentElement;
+    strip.scrollLeft = el.offsetLeft - strip.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2;
   });
 
   document.querySelectorAll("svg.spark[data-v]").forEach((svg) => {

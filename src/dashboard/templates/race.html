@@ -3,6 +3,11 @@
 {% block title %}{{ race.label }} {{ race.name }} · 競馬AI{% endblock %}
 {% block main %}
 <div class="rnav-bar">
+  {% if other_venues|length > 1 %}
+  <div class="seg rnav-venues" role="group" aria-label="開催場の切替">
+    {% for v, r in other_venues %}{% if r %}<a href="/race/{{ r.race_key }}" class="{{ 'on' if v == race.venue }}">{{ v }}</a>{% endif %}{% endfor %}
+  </div>
+  {% endif %}
   <div class="rnav" aria-label="{{ race.venue }}のレース切替">
     {% for r in same_venue %}<a href="/race/{{ r.race_key }}" class="{{ 'on ' if r.race_key == race.race_key }}{{ 'done' if r.finished }}" title="{{ r.race_num }}R {{ r.name }}">{{ r.race_num }}R</a>{% endfor %}
   </div>
@@ -73,7 +78,7 @@
     {% set ns = namespace(extra=0) %}
     <div class="table-wrap">
       <table id="ai-table">
-        <thead><tr><th>印</th><th>馬</th><th>勝率</th><th class="r">単勝</th><th class="r" title="AI勝率 × 単勝オッズ">妙味</th>{% if race.finished %}<th class="r">着</th>{% endif %}</tr></thead>
+        <thead><tr><th>印</th><th>馬</th><th>勝率</th><th class="r">単勝</th><th class="r hide-sm" title="AI勝率 × 単勝オッズ">妙味</th>{% if race.finished %}<th class="r">着</th>{% endif %}</tr></thead>
         <tbody>
         {% for r in race.by_ai %}
           {% set is_extra = not ((r.ai_rank and r.ai_rank <= 8) or (r.result and r.result.rank and r.result.rank <= 3)) %}
@@ -82,8 +87,8 @@
             <td>{{ m.mark(r) }}</td>
             <td><div style="display:flex;gap:7px;align-items:center">{{ m.waku(r.waku, r.umaban, sm=True) }}<a href="#h{{ r.umaban }}" class="hn">{{ r.name }}</a></div></td>
             <td><div class="prob {{ 'top' if r.ai_rank == 1 }}"><span class="mono" style="width:44px">{{ r.prob|pct(1) }}</span><span class="pbar"><i style="width:{{ [((r.prob or 0) * 250), 100]|min }}%"></i></span></div></td>
-            <td class="r mono">{{ r.odds|num }}{% if r.ninki %}<span class="subtle"> {{ r.ninki }}人</span>{% endif %}</td>
-            <td class="r mono {{ 'up' if r.value and r.value >= 1.2 }}">{{ r.value|num(2) }}</td>
+            <td class="r mono">{{ r.odds|num }}{% if r.ninki %}<span class="subtle hide-sm"> {{ r.ninki }}人</span>{% endif %}</td>
+            <td class="r mono hide-sm {{ 'up' if r.value and r.value >= 1.2 }}">{{ r.value|num(2) }}</td>
             {% if race.finished %}<td class="r">{{ m.finish(r) }}</td>{% endif %}
           </tr>
         {% endfor %}

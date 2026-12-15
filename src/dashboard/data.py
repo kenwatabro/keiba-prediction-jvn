@@ -110,11 +110,22 @@ def package_for(day: date) -> Path | None:
     return max(found, key=lambda p: _mtime(p / "prediction_base_weekend.csv")) if found else None
 
 
+def _has_races(day_dir: Path) -> bool:
+    """A dated folder belongs to a JRA race day only if it holds predictions or per-race pages.
+    The collector makes a folder every morning (with just the race list), race or not."""
+    if any(day_dir.glob("output/predictions_*.csv")) or any(day_dir.glob("preview/predictions_*.csv")):
+        return True
+    return any(p.is_dir() and re.fullmatch(r"\d{12}", p.name) for p in day_dir.iterdir())
+
+
 def available_days() -> list[date]:
+    """JRA race days, newest first."""
     names: set[str] = set()
     for base in (DATA / "raceday", DATA / "netkeiba_archive"):
         if base.exists():
-            names.update(p.name for p in base.iterdir() if p.is_dir() and re.fullmatch(r"\d{8}", p.name))
+            names.update(
+                p.name for p in base.iterdir() if p.is_dir() and re.fullmatch(r"\d{8}", p.name) and _has_races(p)
+            )
     for keys_file in (DATA / "packages").glob("*/racekeys_weekend.txt"):
         names.update(line[:8] for line in read_text(keys_file).split() if re.fullmatch(r"\d{16}", line))
     return sorted((datetime.strptime(n, "%Y%m%d").date() for n in names), reverse=True)

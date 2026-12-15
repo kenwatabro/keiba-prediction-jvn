@@ -957,3 +957,124 @@ tbody tr:hover { background: var(--panel2); }
 
 /* Weekly review (markdown shown as text) */
 pre.md { white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 0.9rem; line-height: 1.6; margin: 0; overflow-x: auto; }
+
+/* ---------------------------------------------------------------------------
+   Race-day timetable (rows = race number, columns = venue)
+   --------------------------------------------------------------------------- */
+.days-wrap { display: flex; align-items: center; gap: 8px; }
+.days { flex: 1 1 auto; min-width: 0; }
+.days-more {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink2);
+  font: 600 12px var(--sans);
+}
+
+.dayhead { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 18px; flex-wrap: wrap; margin: 2px 0 14px; }
+.dayhead h1 { margin: 0; font: 800 26px/1.2 var(--sans); letter-spacing: -.01em; }
+.dayhead-sub { margin-left: 12px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+.dayscore { margin: 0; display: flex; gap: 4px 14px; flex-wrap: wrap; color: var(--ink3); font-size: 13px; }
+.dayscore b { color: var(--ink); font-family: var(--mono); }
+.dayscore b.up { color: var(--up); }
+
+.tt {
+  display: grid;
+  grid-template-columns: 34px repeat(var(--cols), minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.tt-corner, .tt-venue {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+}
+.tt-venue {
+  padding: 8px 4px 6px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: .08em;
+  border-bottom: 2px solid var(--line-strong);
+}
+.tt-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 800 18px var(--mono);
+  color: var(--ink2);
+}
+.tt-num small { font-size: 10px; margin-left: 1px; color: var(--ink3); }
+.tt-num.main { color: var(--gold); }
+
+.tt-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color .12s, background .12s;
+}
+.tt-cell:hover { border-color: var(--accent); background: var(--panel2); }
+.tt-cell.empty { background: transparent; border-style: dashed; }
+.tt-cell.done { background: color-mix(in srgb, var(--panel) 55%, transparent); }
+.tt-cell.done .tt-name, .tt-cell.done .tt-time { color: var(--ink3); }
+.tt-cell.graded { border-left: 4px solid var(--gold); }
+.tt-cell.next {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.tt-line1 { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; }
+.tt-time { font-weight: 700; color: var(--ink2); }
+.tt-course { color: var(--ink3); font-weight: 600; }
+.tt-course.turf { color: color-mix(in srgb, var(--up) 80%, var(--ink2)); }
+.tt-course.dirt { color: color-mix(in srgb, var(--warn) 75%, var(--ink2)); }
+.tt-state { margin-left: auto; color: var(--accent); font-weight: 800; white-space: nowrap; }
+.tt-line1 .chip { padding: 0 5px; font-size: 10px; line-height: 16px; }
+.tt-name { font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-pick { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
+.tt-horse { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-pick .result { font-size: 13px; flex: none; }
+
+.tt-legend .result { font-size: 12px; margin-right: -10px; }
+.tt-legend { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; }
+.tt-legend .lg { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: -8px; vertical-align: -1px; }
+.tt-legend .lg.next { border: 2px solid var(--accent); background: var(--accent-soft); }
+.tt-legend .lg.graded { border-left: 4px solid var(--gold); background: var(--panel); }
+.tt-src { margin-left: auto; }
+
+.rnav-venues a {
+  padding: 5px 11px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink2);
+  text-decoration: none;
+}
+.rnav-venues a.on { background: var(--panel3); color: var(--ink); box-shadow: var(--shadow-sm); }
+
+@media (max-width: 640px) {
+  .dayhead h1 { font-size: 22px; }
+  .dayhead-sub { display: block; margin: 2px 0 0; }
+  .tt { grid-template-columns: 24px repeat(var(--cols), minmax(0, 1fr)); gap: 4px; }
+  .tt-venue { font-size: 14px; letter-spacing: .04em; }
+  .tt-num { font-size: 14px; }
+  .tt-num small { display: none; }
+  .tt-cell { padding: 6px 6px; gap: 2px; }
+  .tt-line1 { font-size: 11px; gap: 4px; }
+  .tt-course, .tt-line1 .chip:not(.g1):not(.g2):not(.g3) { display: none; }
+  .tt-name { font-size: 12px; }
+  .tt-pick { font-size: 12px; gap: 4px; }
+  .tt-pick .waku.sm { width: 17px; height: 17px; font-size: 10px; }
+  .tt-pick .mono.subtle { display: none; }
+  .tt-src { margin-left: 0; }
+}

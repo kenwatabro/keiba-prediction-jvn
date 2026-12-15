@@ -75,7 +75,7 @@ def pick_day(requested: str | None) -> date:
 
 
 def render(request: Request, name: str, tab: str, **ctx: Any) -> HTMLResponse:
-    return tpl.TemplateResponse(request, name, {"tab": tab, "now": now(), "days": D.available_days()[:20], **ctx})
+    return tpl.TemplateResponse(request, name, {"tab": tab, "now": now(), "days": D.available_days(), **ctx})
 
 
 def race_state(race: D.Race, at: datetime) -> str:
@@ -99,7 +99,13 @@ def today(request: Request, d: str | None = None) -> HTMLResponse:
     is_today = day.day == at.date()
     states = {r.race_key: (race_state(r, at) if is_today else ("確定" if r.finished else "")) for r in day.races}
     next_race = next((r for r in day.races if is_today and states[r.race_key] not in ("確定", "発走済")), None)
-    return render(request, "day.html", "today", day=day, score=D.score_day(day), states=states, next_race=next_race)
+    # Timetable: one row per race number, one column per venue, so any race is one look away.
+    grid = {(r.venue, r.race_num): r for r in day.races}
+    race_nums = sorted({r.race_num for r in day.races})
+    return render(
+        request, "day.html", "today", day=day, score=D.score_day(day), states=states, next_race=next_race,
+        grid=grid, race_nums=race_nums,
+    )
 
 
 @app.get("/race/{race_key}", response_class=HTMLResponse)
@@ -112,6 +118,11 @@ def race(request: Request, race_key: str) -> HTMLResponse:
     if current is None:
         raise HTTPException(404, "このレースのデータがありません")
     same_venue = day.by_venue(current.venue)
+    # The same race number at the other venues, for jumping across without going back.
+    other_venues = [
+        (v, next((r for r in day.by_venue(v) if r.race_num == current.race_num), None) or (day.by_venue(v) or [None])[0])
+        for v in day.venues
+    ]
     idx = next((i for i, r in enumerate(same_venue) if r.race_key == race_key), -1)
     prev_race = same_venue[idx - 1] if idx > 0 else None
     next_race = same_venue[idx + 1] if 0 <= idx < len(same_venue) - 1 else None
@@ -124,6 +135,7 @@ def race(request: Request, race_key: str) -> HTMLResponse:
         same_venue=same_venue,
         prev_race=prev_race,
         next_race=next_race,
+        other_venues=other_venues,
     )
 
 

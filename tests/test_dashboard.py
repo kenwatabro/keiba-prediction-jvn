@@ -167,3 +167,26 @@ class PreviewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RaceDayTests(unittest.TestCase):
+    def test_only_days_with_races_are_listed(self):
+        from dashboard import data as D
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Collector folder on a weekday: race list only, no races.
+            (root / "netkeiba_archive" / "20261215").mkdir(parents=True)
+            (root / "netkeiba_archive" / "20261215" / "race_list_083057.html").write_text("x", encoding="utf-8")
+            # Runner folder of a day the package did not cover: state only.
+            (root / "raceday" / "20261206" / "state").mkdir(parents=True)
+            # A real race day.
+            (root / "netkeiba_archive" / "20261213" / "202606050401").mkdir(parents=True)
+            (root / "raceday" / "20261212" / "output").mkdir(parents=True)
+            (root / "raceday" / "20261212" / "output" / "predictions_20261212_2026121206050401.csv").write_text("RaceKey\n", encoding="utf-8")
+            old = D.DATA
+            D.DATA = root
+            try:
+                self.assertEqual(D.available_days(), [date(2026, 12, 13), date(2026, 12, 12)])
+            finally:
+                D.DATA = old

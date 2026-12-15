@@ -1,17 +1,29 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m %}
 {% block main %}
-<div class="grid g4" style="margin-bottom:16px">
-  <div class="stat"><div class="k">開催</div><div class="v">{{ day.day|jdate }}</div><div class="n">{{ day.venues|join('・') or 'データなし' }} · {{ day.races|length }}R</div></div>
-  <div class="stat"><div class="k">AI◎ 勝率</div><div class="v">{{ score.win_rate|pct }}</div><div class="n">{{ score.win }} / {{ score.settled }} 確定</div></div>
-  <div class="stat"><div class="k">AI◎ 複勝率</div><div class="v">{{ score.top3_rate|pct }}</div><div class="n">勝ち馬がAI上位3頭: {{ score.top3_box_hit }}</div></div>
-  <div class="stat {{ 'good' if score.roi and score.roi >= 1 }}"><div class="k">◎単勝 回収率</div><div class="v {{ 'up' if score.roi and score.roi >= 1 else '' }}">{{ score.roi|pct }}</div><div class="n">各100円 · 確定オッズ</div></div>
+{#
+  Layout follows The Non-Designer's Design Book:
+  - proximity: everything about one race sits in one cell; the day's score is one line, apart from the races
+  - alignment: rows are race numbers and columns are venues, so the eye runs straight down or across
+  - repetition: every cell has the same three lines (time, name, AI pick)
+  - contrast: the next race and graded races stand out; finished races step back
+#}
+<div class="dayhead">
+  <h1>{{ day.day|jdate }}<span class="dayhead-sub">{{ day.venues|join('・') or '' }}{% if day.races %} · {{ day.races|length }}R{% endif %}</span></h1>
+  {% if score.settled %}
+  <p class="dayscore">
+    <span>AI◎ <b>{{ score.win }}</b>勝 / {{ score.settled }}R</span>
+    <span>勝率 <b>{{ score.win_rate|pct }}</b></span>
+    <span>複勝率 <b>{{ score.top3_rate|pct }}</b></span>
+    <span>単勝回収 <b class="{{ 'up' if score.roi and score.roi >= 1 }}">{{ score.roi|pct }}</b></span>
+  </p>
+  {% endif %}
 </div>
 
 {% if next_race %}{% set top = next_race.top %}
 <a class="spot" href="/race/{{ next_race.race_key }}">
   <div>
-    <div class="eyebrow">NEXT RACE</div>
+    <div class="eyebrow">次のレース · {{ states[next_race.race_key] }}</div>
     <div class="big">{{ next_race.label }}</div>
   </div>
   <div>
@@ -29,7 +41,6 @@
       <span class="pick-horse">{{ m.waku(top.waku, top.umaban, sm=True) }} {{ top.name }}</span>
       <span class="subtle mono">勝率 {{ top.prob|pct(1) }}{% if top.odds %} · 単勝 {{ top.odds|num }}{% endif %}</span>
     {% endif %}
-    <span class="chip live">{{ states[next_race.race_key] }}</span>
   </div>
 </a>
 {% endif %}
@@ -37,156 +48,41 @@
 {% if not day.races %}
 <div class="panel">この日のデータはまだありません。金曜のパッケージか netkeiba の収集が入ると表示されます。</div>
 {% else %}
-<div class="toolbar" id="day-toolbar">
-  <div class="toolbar-group">
-    <div class="seg" role="group" aria-label="開催場フィルター" id="venue-filter">
-      <button type="button" class="on" data-venue="all">全場</button>
-      {% for venue in day.venues %}<button type="button" data-venue="{{ venue }}">{{ venue }}</button>{% endfor %}
-    </div>
-    <button type="button" class="pill-btn" data-toggle="upcoming">発走前のみ</button>
-    <button type="button" class="pill-btn" data-toggle="main">メイン・重賞</button>
-    <button type="button" class="pill-btn" data-toggle="value">妙味あり</button>
-  </div>
-  <div class="toolbar-group">
-    <div class="seg" role="group" aria-label="表示切替" id="view-switch">
-      <button type="button" class="on" data-view="venues">開催場別</button>
-      <button type="button" data-view="timeline">発走時刻順</button>
-    </div>
-  </div>
+<div class="tt" style="--cols: {{ day.venues|length }}" role="table" aria-label="{{ day.day|jdate }} の番組表">
+  <div class="tt-corner" role="columnheader"></div>
+  {% for venue in day.venues %}<div class="tt-venue" role="columnheader">{{ venue }}</div>{% endfor %}
+
+  {% for num in race_nums %}
+  <div class="tt-num {{ 'main' if num == 11 }}" role="rowheader">{{ num }}<small>R</small></div>
+  {% for venue in day.venues %}{% set race = grid.get((venue, num)) %}
+    {% if race %}
+    {% set top = race.top %}
+    {% set st = states[race.race_key] %}
+    <a class="tt-cell {{ 'graded' if race.grade }} {{ 'done' if race.finished }} {{ 'next' if next_race and race.race_key == next_race.race_key }}"
+       href="/race/{{ race.race_key }}" role="cell" aria-label="{{ race.label }} {{ race.name }}">
+      <span class="tt-line1">
+        <span class="mono tt-time">{{ race.post_time or '—' }}</span>
+        {{ m.grade(race) }}
+        <span class="tt-course {{ 'turf' if race.surface == '芝' else ('dirt' if race.surface == 'ダ' else '') }}">{{ race.surface }}{{ race.distance or '' }}</span>
+        {% if st and st not in ('確定', '発走前') %}<span class="tt-state">{{ st }}</span>{% endif %}
+      </span>
+      <span class="tt-name">{{ race.name or '—' }}</span>
+      <span class="tt-pick">
+        {% if top %}
+          {{ m.waku(top.waku, top.umaban, sm=True) }}<span class="tt-horse">{{ top.name }}</span>
+          {% if top.result %}{{ m.finish(top) }}{% elif top.prob %}<span class="mono subtle">{{ top.prob|pct }}</span>{% endif %}
+        {% else %}<span class="subtle">予想待ち</span>{% endif %}
+      </span>
+    </a>
+    {% else %}<div class="tt-cell empty" role="cell"></div>{% endif %}
+  {% endfor %}
+  {% endfor %}
 </div>
-
-{% macro race_tile(race, show_venue=False) -%}
-{% set top = race.top %}
-{% set st = states[race.race_key] %}
-{% set is_hit = top and top.result and top.result.rank == 1 %}
-{% set has_val = top and top.value and top.value >= 1.2 %}
-{% set is_main = race.grade or race.race_num >= 10 %}
-<a class="rtile {{ 'is-graded' if race.grade }} {{ 'is-hit' if is_hit }} {{ 'is-done' if race.finished }}"
-   href="/race/{{ race.race_key }}"
-   data-venue="{{ race.venue }}"
-   data-finished="{{ '1' if race.finished else '0' }}"
-   data-main="{{ '1' if is_main else '0' }}"
-   data-value="{{ '1' if has_val else '0' }}"
-   data-time="{{ race.post_time or '99:99' }}">
-  <div class="rn">
-    {% if show_venue %}<span class="venue-tag">{{ race.venue }}</span>{% endif %}
-    {{ race.race_num }}R
-    <small>{{ race.post_time or '—' }}</small>
-  </div>
-  <div style="min-width:0">
-    <div class="nm">{{ race.name or '—' }}</div>
-    <div class="meta">
-      {{ m.grade(race) }}{{ m.surface(race) }}
-      <span>{{ race.active_runners|length }}頭</span>
-      {% if race.pace and race.pace.pace %}<span class="chip {{ race.pace.pace }}">{{ race.pace.pace }}</span>{% endif %}
-      {% if has_val and not race.finished %}<span class="chip val">妙味</span>{% endif %}
-      {% if st == '確定' %}<span class="chip done">確定</span>{% elif st %}<span class="chip live">{{ st }}</span>{% endif %}
-    </div>
-  </div>
-  <div class="pick">
-    {% if top %}
-      <span class="subtle">◎{% if race.stage == '朝の暫定' %} 暫定{% endif %}</span>
-      <span class="pick-row">{{ m.waku(top.waku, top.umaban, sm=True) }}<b>{{ top.name }}</b></span>
-      {% if top.result %}
-        <span>{{ m.finish(top) }}{% if is_hit %} <span class="chip hit">的中</span>{% endif %}</span>
-      {% else %}
-        <span class="subtle mono">{{ top.prob|pct(1) }}{% if top.odds %} · {{ top.odds|num }}{% endif %}</span>
-      {% endif %}
-    {% else %}
-      <span class="subtle">予想待ち</span>
-    {% endif %}
-  </div>
-</a>
-{%- endmacro %}
-
-<div class="venues" id="view-venues">
-{% for venue in day.venues %}
-  <section class="venue" data-venue-section="{{ venue }}">
-    <div class="venue-head">
-      <h3>{{ venue }} <span class="subtle mono">{{ day.by_venue(venue)|length }}R</span></h3>
-    </div>
-    {% for race in day.by_venue(venue) %}{{ race_tile(race, False) }}{% endfor %}
-  </section>
-{% endfor %}
-</div>
-
-<div class="timeline hidden" id="view-timeline">
-{% for race in day.races|sort(attribute='post_time') %}{{ race_tile(race, True) }}{% endfor %}
-</div>
-
-<div class="panel hidden" id="empty-filter">条件に一致するレースはありません。フィルターを解除してください。</div>
+<p class="subtle tt-legend">
+  <span class="lg next"></span>次のレース
+  <span class="lg graded"></span>重賞・リステッド
+  <span class="result r1">1着</span>= AI◎が勝った
+  {% if day.package %}<span class="tt-src">出馬表・過去の成績: {{ day.package.name }}</span>{% endif %}
+</p>
 {% endif %}
-
-{% if day.package %}<p class="subtle" style="margin-top:14px">出馬表と過去の成績: {{ day.package.name }} (金曜パッケージ)</p>{% endif %}
-{% endblock %}
-
-{% block scripts %}
-<script>
-(() => {
-  const toolbar = document.getElementById("day-toolbar");
-  if (!toolbar) return;
-  const venuesEl = document.getElementById("view-venues");
-  const timelineEl = document.getElementById("view-timeline");
-  const emptyEl = document.getElementById("empty-filter");
-
-  const state = {
-    venue: "all",
-    view: sessionStorage.getItem("keiba-day-view") || "venues",
-    upcoming: false,
-    main: false,
-    value: false,
-  };
-
-  const apply = () => {
-    const isTimeline = state.view === "timeline";
-    venuesEl.classList.toggle("hidden", isTimeline);
-    timelineEl.classList.toggle("hidden", !isTimeline);
-
-    toolbar.querySelectorAll("#view-switch button").forEach((b) => b.classList.toggle("on", b.dataset.view === state.view));
-    toolbar.querySelectorAll("#venue-filter button").forEach((b) => b.classList.toggle("on", b.dataset.venue === state.venue));
-    toolbar.querySelectorAll("[data-toggle]").forEach((b) => b.classList.toggle("on", state[b.dataset.toggle]));
-
-    const activeContainer = isTimeline ? timelineEl : venuesEl;
-    let visibleCount = 0;
-
-    activeContainer.querySelectorAll(".rtile").forEach((tile) => {
-      const okVenue = state.venue === "all" || tile.dataset.venue === state.venue;
-      const okUpcoming = !state.upcoming || tile.dataset.finished === "0";
-      const okMain = !state.main || tile.dataset.main === "1";
-      const okValue = !state.value || tile.dataset.value === "1";
-      const show = okVenue && okUpcoming && okMain && okValue;
-      tile.classList.toggle("hidden", !show);
-      if (show) visibleCount++;
-    });
-
-    if (!isTimeline) {
-      venuesEl.querySelectorAll("[data-venue-section]").forEach((sec) => {
-        const hasVisible = sec.querySelector(".rtile:not(.hidden)") !== null;
-        sec.classList.toggle("hidden", !hasVisible);
-      });
-    }
-    emptyEl.classList.toggle("hidden", visibleCount > 0);
-  };
-
-  toolbar.querySelectorAll("#venue-filter button").forEach((b) => {
-    b.addEventListener("click", () => { state.venue = b.dataset.venue; apply(); });
-  });
-  toolbar.querySelectorAll("#view-switch button").forEach((b) => {
-    b.addEventListener("click", () => {
-      state.view = b.dataset.view;
-      sessionStorage.setItem("keiba-day-view", state.view);
-      apply();
-    });
-  });
-  toolbar.querySelectorAll("[data-toggle]").forEach((b) => {
-    b.addEventListener("click", () => {
-      const key = b.dataset.toggle;
-      state[key] = !state[key];
-      apply();
-    });
-  });
-
-  apply();
-})();
-</script>
 {% endblock %}
