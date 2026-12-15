@@ -426,9 +426,11 @@ def _load_day_cached(day: date, signature: tuple) -> Day:
     ]
     races.sort(key=lambda r: (r.post_time, r.race_id))
 
-    all_rows = [r.package_row for race in races for r in race.runners if r.package_row]
-    scales = R.build_scales(all_rows)
     for race in races:
+        race_rows = [r.package_row for r in race.runners if r.package_row and not r.cancelled]
+        if not race_rows:
+            race_rows = [r.package_row for r in race.runners if r.package_row]
+        scales = R.build_scales(race_rows)
         for runner in race.runners:
             if runner.package_row:
                 runner.params = R.params_for(runner.package_row, scales)
@@ -543,7 +545,12 @@ def jockeys_of(day: Day) -> list[JockeyLine]:
             if runner.jockey and not line.name:
                 line.name = runner.jockey
             line.rides.append((race, runner))
-            jockey_param = next((p for p in runner.params if p.key == "jockey"), None)
-            if jockey_param and jockey_param.raw is not None:
-                line.season_win, line.season_grade = jockey_param.raw, jockey_param.grade
+            if runner.package_row and line.season_win is None:
+                jw = R.jockey_win_rate(runner.package_row)
+                if jw is not None:
+                    line.season_win = jw
+    jockey_scale = R.Percentiles([l.season_win for l in lines.values() if l.season_win is not None])
+    for line in lines.values():
+        if line.season_win is not None:
+            line.season_grade = R.grade_for(jockey_scale(line.season_win))
     return sorted(lines.values(), key=lambda l: (-l.wins, -l.top3, -l.expected_wins, l.name))

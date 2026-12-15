@@ -1,8 +1,9 @@
 """Game-style status ranks (S〜F) for runners.
 
 Each parameter is a column the Friday package already carries; the rank is the
-runner's percentile among all runners of the same day, so S means "top 5% today",
-not an absolute level. Runners without the underlying history get no rank.
+runner's percentile within the same race (S = top 5% in the race), so even
+maiden or 1-win classes clearly show who stands out in the field.
+Runners without the underlying history get no rank.
 """
 
 from __future__ import annotations
@@ -32,7 +33,8 @@ def _starts(row: dict) -> float:
 def _speed(row: dict) -> float | None:
     if _starts(row) <= 0:
         return None
-    return _f(row, "Last3MaxSpeedFig") if _f(row, "Last3MaxSpeedFig") is not None else _f(row, "BestSpeedFigBefore")
+    val = _f(row, "Last3MaxSpeedFig")
+    return val if val is not None else _f(row, "BestSpeedFigBefore")
 
 
 def _finish_kick(row: dict) -> float | None:
@@ -40,38 +42,61 @@ def _finish_kick(row: dict) -> float | None:
     return -rank if rank is not None and _starts(row) > 0 else None
 
 
-def _record(row: dict) -> float | None:
-    return _f(row, "HorseElo") if _starts(row) > 0 else None
-
-
 def _consistency(row: dict) -> float | None:
-    return _f(row, "HorseTop3RateBefore") if _starts(row) > 0 else None
+    """Higher when recent finish percentile is near the front and finish std is small."""
+    if _starts(row) <= 0:
+        return None
+    pct = _f(row, "HorseLast3AvgFinishPct")
+    if pct is None:
+        pct = _f(row, "HorseAvgFinishPctBefore")
+    if pct is None:
+        return None
+    std = _f(row, "HorseLast3FinishStd") or 0.0
+    penalty = 0.025 * std if _starts(row) >= 2 else 0.0
+    return -(pct + penalty)
 
 
 def _aptitude(row: dict) -> float | None:
-    """Top-3 rate at today's venue and distance, shrunk toward 25% with two pseudo-starts."""
+    """Top-3 rate at today's venue, exact distance, and distance bucket, shrunk toward 25%."""
     pairs = [
-        (_f(row, "HorseSameDistanceStartsBefore") or 0.0, _f(row, "HorseSameDistanceTop3RateBefore") or 0.0),
-        (_f(row, "HorseSameVenueStartsBefore") or 0.0, _f(row, "HorseSameVenueTop3RateBefore") or 0.0),
+        (_f(row, "HorseSameDistanceStartsBefore") or 0.0, _f(row, "HorseSameDistanceTop3RateBefore") or 0.0, 1.0),
+        (_f(row, "HorseSameVenueStartsBefore") or 0.0, _f(row, "HorseSameVenueTop3RateBefore") or 0.0, 1.0),
+        (_f(row, "HorseDistanceBucketStartsBefore") or 0.0, _f(row, "HorseDistanceBucketTop3RateBefore") or 0.0, 0.5),
     ]
-    starts = sum(n for n, _ in pairs)
-    if starts <= 0:
+    weighted_starts = sum(n * w for n, _, w in pairs)
+    if weighted_starts <= 0:
         return None
-    return (sum(n * r for n, r in pairs) + 0.25 * 2) / (starts + 2)
+    weighted_hits = sum(n * r * w for n, r, w in pairs)
+    return (weighted_hits + 0.25 * 2.0) / (weighted_starts + 2.0)
+
+
+def _team(row: dict) -> float | None:
+    """Combined jockey (70%) and trainer (30%) smoothed win rate."""
+    j = _f(row, "JockeyWinRateSmoothBefore")
+    t = _f(row, "TrainerWinRateSmoothBefore")
+    if j is None and t is None:
+        return None
+    if j is None:
+        return t
+    if t is None:
+        return j
+    return 0.7 * j + 0.3 * t
 
 
 def _form(row: dict) -> float | None:
     return _f(row, "SpeedFigTrend") if _starts(row) >= 2 else None
 
 
+def jockey_win_rate(row: dict) -> float | None:
+    return _f(row, "JockeyWinRateSmoothBefore")
+
+
 PARAMS: tuple[tuple[str, str, Callable[[dict], float | None], str], ...] = (
     ("speed", "スピード", _speed, "近3走の最高スピード指数"),
-    ("kick", "末脚", _finish_kick, "近3走の上がり3F順位の平均(小さいほど上)"),
-    ("record", "実績", _record, "Elo レーティング"),
-    ("stable", "安定感", _consistency, "通算の複勝率"),
-    ("apt", "コース適性", _aptitude, "同じ距離・同じ競馬場での複勝率"),
-    ("jockey", "騎手", lambda r: _f(r, "JockeyWinRateSmoothBefore"), "騎手の勝率(平滑化)"),
-    ("trainer", "厩舎", lambda r: _f(r, "TrainerWinRateSmoothBefore"), "調教師の勝率(平滑化)"),
+    ("kick", "末脚", _finish_kick, "近3走の上がり3F順位の平均（小さいほど上）"),
+    ("stable", "安定感", _consistency, "近3走の平均着順位置とブレの少なさ"),
+    ("apt", "コース適性", _aptitude, "同競馬場・同距離・同距離帯での複勝率"),
+    ("team", "騎手・厩舎", _team, "騎手(70%)と調教師(30%)の平滑化勝率"),
 )
 FORM_LEVELS = (("絶好調", 0.9), ("好調", 0.65), ("普通", 0.35), ("不調", 0.1), ("絶不調", 0.0))
 
@@ -81,7 +106,7 @@ class Param:
     key: str
     label: str
     grade: str | None
-    pct: float | None  # 0..1 percentile among the day's runners
+    pct: float | None  # 0..1 percentile within the race
     raw: float | None
     help: str
 

@@ -2,83 +2,155 @@
 {% import "_macros.html" as m %}
 {% block title %}{{ race.label }} {{ race.name }} · 競馬AI{% endblock %}
 {% block main %}
-<div class="rnav">{% for r in same_venue %}<a href="/race/{{ r.race_key }}" class="{{ 'on' if r.race_key == race.race_key }}">{{ r.race_num }}R</a>{% endfor %}
-  <a href="/?d={{ day.day.isoformat() }}" style="margin-left:auto">一覧へ</a></div>
-
-<div class="rhead">
-  <h1>{{ race.label }} {{ race.name }}</h1>{{ m.grade(race) }}{{ m.surface(race) }}
-  <span class="muted">{{ race.course_note }}{% if race.baba %} · 馬場 {{ race.baba }}{% endif %} · {{ race.post_time }} 発走 · {{ race.active_runners|length }}頭</span>
-  {% if race.stage %}<span class="chip {{ 'live' if race.stage == '直前' else '' }}">AI予想: {{ race.stage }}</span>{% else %}<span class="chip">AI予想待ち</span>{% endif %}
-  {% if race.finished %}<span class="chip done">確定</span>{% endif %}
+<div class="rnav-bar">
+  <div class="rnav" aria-label="{{ race.venue }}のレース切替">
+    {% for r in same_venue %}<a href="/race/{{ r.race_key }}" class="{{ 'on ' if r.race_key == race.race_key }}{{ 'done' if r.finished }}" title="{{ r.race_num }}R {{ r.name }}">{{ r.race_num }}R</a>{% endfor %}
+  </div>
+  <div class="rnav-actions">
+    {% if prev_race %}<a class="rnav-btn" href="/race/{{ prev_race.race_key }}">← {{ prev_race.race_num }}R</a>{% endif %}
+    {% if next_race %}<a class="rnav-btn" href="/race/{{ next_race.race_key }}">{{ next_race.race_num }}R →</a>{% endif %}
+    <a class="rnav-btn" href="/?d={{ day.day.isoformat() }}">一覧へ</a>
+  </div>
 </div>
 
-{% set wk = {} %}{% for r in race.runners %}{% set _ = wk.update({r.umaban: r.waku or 0}) %}{% endfor %}
+<div class="rhead">
+  <div class="rhead-top">
+    <h1>{{ race.label }} {{ race.name }}</h1>
+    {{ m.grade(race) }}
+    {{ m.surface(race) }}
+    {% if race.stage %}<span class="chip {{ 'live' if race.stage == '直前' else '' }}">AI予想: {{ race.stage }}</span>{% else %}<span class="chip">AI予想待ち</span>{% endif %}
+    {% if race.finished %}<span class="chip done">確定</span>{% endif %}
+  </div>
+  <div class="rhead-meta">
+    <span class="mono">{{ race.post_time }} 発走</span>
+    {% if race.course_note %}<span>· {{ race.course_note }}</span>{% endif %}
+    {% if race.baba %}<span>· 馬場 {{ race.baba }}</span>{% endif %}
+    <span>· {{ race.active_runners|length }}頭立て</span>
+  </div>
+</div>
+
+{% set by_umaban = {} %}{% for r in race.runners %}{% set _ = by_umaban.update({r.umaban: r}) %}{% endfor %}
 <div class="grid g3">
   <section class="panel">
-    <h2>展開予想 <small>過去5走の最初のコーナーの位置から</small></h2>
+    <h2>展開予想 <small>過去5走の最初のコーナー位置から</small></h2>
     {% if race.pace and race.pace.pace %}
-    <div class="pace-line"><span class="chip {{ race.pace.pace }}" style="font-size:13px">{{ race.pace.pace }}ペース</span>
-      <span class="muted">逃げ {{ race.pace.nige }}頭・先行 {{ race.pace.senko }}頭</span>
-      <span class="muted">→ {{ race.pace.favoured|join('・') }}が有利な流れ</span></div>
+    <div class="pace-line">
+      <span class="chip {{ race.pace.pace }}" style="font-size:12px">{{ race.pace.pace }}ペース</span>
+      <span class="muted">逃げ <b>{{ race.pace.nige }}</b>・先行 <b>{{ race.pace.senko }}</b></span>
+      <span class="muted">→ <b>{{ race.pace.favoured|join('・') }}</b> 有利</span>
+    </div>
     {% elif race.pace %}<p class="muted">過去の走りが分かる馬が少なく、ペースは読めません(新馬など)。</p>
     {% else %}<p class="muted">過去5走のページがありません(netkeiba の収集が当日の朝 8:30 に集めます)。</p>{% endif %}
     {% if race.formation %}
     {% set lanes = (race.formation|map(attribute='lane')|max) + 1 %}
-    {% set H = lanes * 30 + 44 %}
+    {% set H = lanes * 32 + 48 %}
     <svg class="track" viewBox="0 0 600 {{ H }}" role="img" aria-label="隊列の予想(右が前)">
-      <rect x="0" y="10" width="600" height="{{ H - 26 }}" rx="12" fill="{{ '#1f4d33' if race.surface == '芝' else '#5a3d22' if race.surface == 'ダ' else '#2a3550' }}" opacity=".55"/>
-      {% for i in range(1, 5) %}<line x1="{{ i * 120 }}" x2="{{ i * 120 }}" y1="14" y2="{{ H - 18 }}" stroke="#ffffff" stroke-opacity=".08"/>{% endfor %}
-      <line x1="582" x2="582" y1="10" y2="{{ H - 16 }}" stroke="#ffffff" stroke-opacity=".5" stroke-dasharray="4 4"/>
-      <text x="8" y="{{ H - 2 }}" fill="var(--ink3)" font-size="11">← 後方</text>
-      <text x="592" y="{{ H - 2 }}" fill="var(--ink3)" font-size="11" text-anchor="end">前方 →</text>
-      {% for p in race.formation %}{% set w = wk.get(p.umaban, 0) %}
-      <g transform="translate({{ 26 + p.x * 544 }},{{ 32 + p.lane * 30 }})">
+      <rect x="0" y="10" width="600" height="{{ H - 28 }}" rx="12" fill="{{ '#134e31' if race.surface == '芝' else '#5c3c1e' if race.surface == 'ダ' else '#23314d' }}" opacity=".62"/>
+      {% for i in range(1, 5) %}<line x1="{{ i * 120 }}" x2="{{ i * 120 }}" y1="14" y2="{{ H - 20 }}" stroke="#ffffff" stroke-opacity=".09"/>{% endfor %}
+      <line x1="580" x2="580" y1="10" y2="{{ H - 18 }}" stroke="#ffffff" stroke-opacity=".55" stroke-dasharray="4 4"/>
+      <text x="10" y="{{ H - 3 }}" fill="var(--ink3)" font-size="11">← 後方</text>
+      <text x="590" y="{{ H - 3 }}" fill="var(--ink3)" font-size="11" text-anchor="end">進行方向 (前方) →</text>
+      {% for p in race.formation %}
+      {% set runner = by_umaban.get(p.umaban) %}
+      {% set w = runner.waku if runner and runner.waku else 0 %}
+      {% set ar = runner.ai_rank if runner else None %}
+      <g transform="translate({{ 28 + p.x * 540 }},{{ 34 + p.lane * 32 }})">
+        <title>{{ p.umaban }}番 {{ runner.name if runner else '' }}{% if runner and runner.mark %} ({{ runner.mark }}){% endif %}{% if runner and runner.style %} / {{ runner.style }}{% endif %}</title>
+        {% if ar == 1 %}<circle r="17" fill="none" stroke="#fb4d67" stroke-width="2.4" opacity=".95"/>
+        {% elif ar == 2 %}<circle r="16.5" fill="none" stroke="#38bdf8" stroke-width="2" opacity=".9"/>
+        {% elif ar == 3 %}<circle r="16.5" fill="none" stroke="#34d399" stroke-width="1.8" opacity=".85"/>{% endif %}
         <circle r="13" fill="var(--w{{ w }}, #556)" stroke="#000" stroke-opacity=".35"/>
-        <text y="4.5" text-anchor="middle" font-size="12.5" font-weight="800" fill="{{ '#111' if w in (1,5,7,8) else '#fff' }}">{{ p.umaban }}</text>
+        <text y="4.5" text-anchor="middle" font-size="12.5" font-weight="800" fill="{{ '#0f172a' if w in (1,5,7) else '#fff' }}">{{ p.umaban }}</text>
       </g>{% endfor %}
     </svg>
-    <p class="subtle">色は枠。同じ高さに並ぶ馬は近い位置取りの予想です。脚質は netkeiba の表示を優先し、ないときは通過順から決めています。</p>
+    <p class="subtle" style="margin-bottom:0">色は枠。外枠リングは AI上位印（<span class="m1">◎</span>赤 / <span class="m2">○</span>青 / <span class="m3">▲</span>緑）。</p>
     {% endif %}
   </section>
 
   <section class="panel">
-    <h2>AI予想 <small>勝つ確率の予測{% if race.stage == '朝の暫定' %}・馬体重の発表前{% endif %}</small></h2>
+    <h2>AI予想 <small>勝率予測{% if race.stage == '朝の暫定' %} · 馬体重発表前{% endif %}</small></h2>
     {% if race.stage %}
-    <table>
-      <thead><tr><th></th><th>馬</th><th>勝率</th><th class="r">単勝</th><th class="r" title="AI勝率 × 単勝オッズ">妙味</th>{% if race.finished %}<th class="r">着</th>{% endif %}</tr></thead>
-      <tbody>
-      {% for r in race.by_ai if r.ai_rank and r.ai_rank <= 8 or r.result and r.result.rank and r.result.rank <= 3 %}
-        <tr class="{{ 'cancel' if r.cancelled }}">
-          <td>{{ m.mark(r) }}</td>
-          <td><div style="display:flex;gap:6px;align-items:center">{{ m.waku(r.waku, r.umaban) }}<a href="#h{{ r.umaban }}" class="hn">{{ r.name }}</a></div></td>
-          <td><div class="prob {{ 'top' if r.ai_rank == 1 }}"><span class="mono" style="width:44px">{{ r.prob|pct(1) }}</span><span class="pbar"><i style="width:{{ [((r.prob or 0) * 250), 100]|min }}%"></i></span></div></td>
-          <td class="r mono">{{ r.odds|num }}{% if r.ninki %}<span class="subtle"> {{ r.ninki }}人</span>{% endif %}</td>
-          <td class="r mono {{ 'up' if r.value and r.value >= 1.2 }}">{{ r.value|num(2) }}</td>
-          {% if race.finished %}<td class="r">{{ m.finish(r) }}</td>{% endif %}
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    <p class="subtle">妙味 = AIの勝率 × 単勝オッズ。1 を超えると、オッズがAIの見立てより甘い目安(1.2 以上を緑)。</p>
+    {% set ns = namespace(extra=0) %}
+    <div class="table-wrap">
+      <table id="ai-table">
+        <thead><tr><th>印</th><th>馬</th><th>勝率</th><th class="r">単勝</th><th class="r" title="AI勝率 × 単勝オッズ">妙味</th>{% if race.finished %}<th class="r">着</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for r in race.by_ai %}
+          {% set is_extra = not ((r.ai_rank and r.ai_rank <= 8) or (r.result and r.result.rank and r.result.rank <= 3)) %}
+          {% if is_extra %}{% set ns.extra = ns.extra + 1 %}{% endif %}
+          <tr class="{{ 'cancel ' if r.cancelled }}{{ 'extra-row hidden' if is_extra }}">
+            <td>{{ m.mark(r) }}</td>
+            <td><div style="display:flex;gap:7px;align-items:center">{{ m.waku(r.waku, r.umaban, sm=True) }}<a href="#h{{ r.umaban }}" class="hn">{{ r.name }}</a></div></td>
+            <td><div class="prob {{ 'top' if r.ai_rank == 1 }}"><span class="mono" style="width:44px">{{ r.prob|pct(1) }}</span><span class="pbar"><i style="width:{{ [((r.prob or 0) * 250), 100]|min }}%"></i></span></div></td>
+            <td class="r mono">{{ r.odds|num }}{% if r.ninki %}<span class="subtle"> {{ r.ninki }}人</span>{% endif %}</td>
+            <td class="r mono {{ 'up' if r.value and r.value >= 1.2 }}">{{ r.value|num(2) }}</td>
+            {% if race.finished %}<td class="r">{{ m.finish(r) }}</td>{% endif %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if ns.extra > 0 %}
+    <button type="button" class="expand-btn" id="toggle-all-rows" data-extra="{{ ns.extra }}">全頭を表示（残り {{ ns.extra }} 頭）</button>
+    {% endif %}
+    <p class="subtle" style="margin-bottom:0">妙味 = AI勝率 × 単勝オッズ。1.2以上を緑表示。馬名クリックで下の詳細へ移動します。</p>
     {% else %}<p class="muted">このレースの予想はまだ出ていません。</p>{% endif %}
   </section>
 </div>
 
-<h2 style="font-size:15px;margin:6px 0 10px">出走馬のステータス</h2>
-<div class="cards">
+<div class="section-bar">
+  <h2>出走馬ステータス <span class="subtle mono">{{ race.runners|length }}頭</span></h2>
+  <div class="toolbar-group" id="cards-toolbar">
+    <div class="seg" role="group" aria-label="並び替え" id="sort-cards">
+      {% if race.stage %}<button type="button" class="on" data-sort="ai">AI順</button>{% endif %}
+      <button type="button" class="{{ 'on' if not race.stage }}" data-sort="umaban">馬番順</button>
+      <button type="button" data-sort="ninki">人気順</button>
+      {% if race.stage %}<button type="button" data-sort="value">妙味順</button>{% endif %}
+    </div>
+    <button type="button" class="pill-btn" id="filter-starred">★ チェックのみ (<span id="star-count">0</span>)</button>
+    <button type="button" class="pill-btn" id="toggle-compact">コンパクト</button>
+  </div>
+</div>
+
+<div class="cards" id="horse-cards" data-race-key="{{ race.race_key }}">
 {% for r in (race.by_ai if race.stage else race.runners) %}
-  <article class="hcard {{ 'top' if r.ai_rank == 1 }} {{ 'cancel' if r.cancelled }}" id="h{{ r.umaban }}">
+  <article class="hcard {{ 'm-%d' % r.ai_rank if r.ai_rank and r.ai_rank <= 3 }} {{ 'cancel' if r.cancelled }}"
+           id="h{{ r.umaban }}"
+           data-umaban="{{ r.umaban }}"
+           data-ai="{{ r.ai_rank if r.ai_rank is not none else 999 }}"
+           data-ninki="{{ r.ninki if r.ninki is not none else 999 }}"
+           data-value="{{ '%.4f'|format(r.value) if r.value is not none else -1 }}">
     <div class="hh">
       {{ m.waku(r.waku, r.umaban) }}
-      <div style="min-width:0"><div class="nm">{{ r.name }}</div>
-        <div class="sub">{{ r.sex_age }} · {{ r.futan|num }}kg · {{ r.jockey or '—' }}{% if r.weight %} · {{ r.weight }}kg({{ r.weight_diff|signed }}){% endif %}</div></div>
-      <div style="text-align:right">{{ m.mark(r) }}{% if r.cancelled %}<div class="chip">取消</div>{% elif r.result %}<div>{{ m.finish(r) }}</div>{% elif r.prob is not none %}<div class="subtle mono">{{ r.prob|pct(1) }}</div>{% endif %}</div>
+      <div style="min-width:0">
+        <div class="nm-row">
+          {{ m.mark(r) }}
+          <div class="nm">{{ r.name }}</div>
+        </div>
+        <div class="sub">{{ r.sex_age }} · {{ r.futan|num }}kg · {{ r.jockey or '—' }}{% if r.weight %} · {{ r.weight }}kg({{ r.weight_diff|signed }}){% endif %}</div>
+      </div>
+      <div class="hh-right">
+        {% if r.cancelled %}<span class="chip">取消</span>
+        {% elif r.result %}{{ m.finish(r) }}{% endif %}
+        <button type="button" class="star-btn" data-star="{{ r.umaban }}" aria-label="{{ r.name }}をチェック" title="気になる馬をチェック">☆</button>
+      </div>
     </div>
     <div class="bd">
-      <div class="tags">{{ m.form(r.form) }}{% if r.style %}<span class="chip">{{ r.style }}</span>{% endif %}
-        {% if r.interval %}<span class="subtle">{{ r.interval }}</span>{% endif %}
-        {% if r.odds_trail|length >= 2 %}<svg class="spark" data-v="{{ r.odds_trail|join(',') }}" aria-label="単勝オッズの推移"></svg>{% endif %}
+      {% if r.prob is not none or r.odds is not none %}
+      <div class="metrics">
+        {% if r.prob is not none %}<div class="kv"><span>AI勝率</span><b>{{ r.prob|pct(1) }}</b></div>{% endif %}
+        {% if r.odds is not none %}<div class="kv"><span>単勝</span><b>{{ r.odds|num }}</b>{% if r.ninki %}<span>({{ r.ninki }}人)</span>{% endif %}</div>{% endif %}
+        {% if r.value is not none %}<div class="kv"><span>妙味</span><b class="{{ 'up' if r.value >= 1.2 }}">{{ r.value|num(2) }}</b></div>{% endif %}
+        {% if r.odds_trail|length >= 2 %}<span style="margin-left:auto" title="単勝オッズ推移: {{ r.odds_trail[0]|num }} → {{ r.odds_trail[-1]|num }}"><svg class="spark" data-v="{{ r.odds_trail|join(',') }}" aria-label="単勝オッズの推移"></svg></span>{% endif %}
       </div>
+      {% endif %}
+
+      <div class="tags">
+        {{ m.form(r.form) }}
+        {% if r.style %}<span class="chip">{{ r.style }}</span>{% endif %}
+        {% if r.interval %}<span class="subtle">{{ r.interval }}</span>{% endif %}
+      </div>
+
       {% if r.params %}
       <div class="params">
         {% for p in r.params %}
@@ -87,8 +159,10 @@
         {% endfor %}
       </div>
       {% endif %}
+
       {% if r.past_runs %}<div class="tags"><span class="subtle">近走</span>{{ m.runs(r.past_runs) }}</div>{% endif %}
       {% if r.sire %}<div class="ex">父 {{ r.sire }}{% if r.damsire %} · 母父 {{ r.damsire }}{% endif %}</div>{% endif %}
+
       {% if r.drivers or r.drags %}
       <div class="why">
         {% for t in r.drivers %}<span class="up">＋ {{ t.rsplit(' ', 1)[0] }}</span>{% endfor %}
@@ -101,18 +175,121 @@
 </div>
 
 {% if race.finished %}
-<section class="panel" style="margin-top:14px">
-  <h2>結果</h2>
-  <table>
-    <thead><tr><th>着</th><th>馬</th><th>騎手</th><th class="r">タイム</th><th class="r">人気</th><th class="r">単勝</th><th class="r">上がり</th><th>通過</th><th>AI</th></tr></thead>
-    <tbody>
-    {% for r in race.finish_order %}
-      <tr><td class="mono">{{ r.result.rank }}</td><td>{{ m.waku(r.waku, r.umaban) }} {{ r.name }}</td><td>{{ r.result.jockey }}</td>
-        <td class="r mono">{{ r.result.time }}</td><td class="r mono">{{ r.result.ninki or '—' }}</td><td class="r mono">{{ r.result.odds|num }}</td>
-        <td class="r mono">{{ r.result.last3f|num }}</td><td class="mono">{{ r.result.passing|join('-') }}</td><td>{{ m.mark(r) }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
+<section class="panel" style="margin-top:18px">
+  <h2>確定結果</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>着</th><th>馬</th><th>騎手</th><th class="r">タイム</th><th class="r">人気</th><th class="r">単勝</th><th class="r">上がり</th><th>通過</th><th>AI</th></tr></thead>
+      <tbody>
+      {% for r in race.finish_order %}
+        <tr>
+          <td class="mono" style="font-weight:800">{{ r.result.rank }}</td>
+          <td><div style="display:flex;gap:7px;align-items:center">{{ m.waku(r.waku, r.umaban, sm=True) }}<a href="#h{{ r.umaban }}" class="hn">{{ r.name }}</a></div></td>
+          <td>{{ r.result.jockey }}</td>
+          <td class="r mono">{{ r.result.time }}</td>
+          <td class="r mono">{{ r.result.ninki or '—' }}</td>
+          <td class="r mono">{{ r.result.odds|num }}</td>
+          <td class="r mono">{{ r.result.last3f|num }}</td>
+          <td class="mono">{{ r.result.passing|join('-') }}</td>
+          <td>{{ m.mark(r) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </section>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  // 1. AI予想テーブルの全頭展開トグル
+  const expandBtn = document.getElementById("toggle-all-rows");
+  if (expandBtn) {
+    let open = false;
+    expandBtn.addEventListener("click", () => {
+      open = !open;
+      document.querySelectorAll("#ai-table tr.extra-row").forEach((tr) => tr.classList.toggle("hidden", !open));
+      expandBtn.textContent = open ? "上位のみに戻す" : `全頭を表示（残り ${expandBtn.dataset.extra} 頭）`;
+    });
+  }
+
+  // 2. 出走馬カードの並び替え・コンパクト表示・お気に入りチェック
+  const cardsEl = document.getElementById("horse-cards");
+  if (!cardsEl) return;
+  const raceKey = cardsEl.dataset.raceKey;
+  const storageKey = `keiba-stars-${raceKey}`;
+  const loadStars = () => {
+    try { return new Set(JSON.parse(localStorage.getItem(storageKey) || "[]")); }
+    catch { return new Set(); }
+  };
+  const stars = loadStars();
+  const starCountEl = document.getElementById("star-count");
+  const filterStarBtn = document.getElementById("filter-starred");
+  const compactBtn = document.getElementById("toggle-compact");
+  let onlyStarred = false;
+
+  const syncStars = () => {
+    cardsEl.querySelectorAll(".hcard").forEach((card) => {
+      const id = card.dataset.umaban;
+      const on = stars.has(id);
+      card.classList.toggle("starred", on);
+      const btn = card.querySelector(".star-btn");
+      if (btn) { btn.classList.toggle("on", on); btn.textContent = on ? "★" : "☆"; }
+      card.classList.toggle("hidden", onlyStarred && !on);
+    });
+    if (starCountEl) starCountEl.textContent = String(stars.size);
+    if (filterStarBtn) filterStarBtn.classList.toggle("on", onlyStarred);
+    localStorage.setItem(storageKey, JSON.stringify([...stars]));
+  };
+
+  cardsEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".star-btn");
+    if (!btn) return;
+    const id = btn.dataset.star;
+    if (stars.has(id)) stars.delete(id); else stars.add(id);
+    syncStars();
+  });
+
+  if (filterStarBtn) {
+    filterStarBtn.addEventListener("click", () => {
+      onlyStarred = !onlyStarred;
+      syncStars();
+    });
+  }
+
+  if (compactBtn) {
+    const isCompact = sessionStorage.getItem("keiba-compact") === "1";
+    cardsEl.classList.toggle("compact", isCompact);
+    compactBtn.classList.toggle("on", isCompact);
+    compactBtn.addEventListener("click", () => {
+      const next = !cardsEl.classList.contains("compact");
+      cardsEl.classList.toggle("compact", next);
+      compactBtn.classList.toggle("on", next);
+      sessionStorage.setItem("keiba-compact", next ? "1" : "0");
+    });
+  }
+
+  const sortWrap = document.getElementById("sort-cards");
+  if (sortWrap) {
+    sortWrap.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.sort;
+        sortWrap.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === btn));
+        const cards = [...cardsEl.querySelectorAll(".hcard")];
+        cards.sort((a, b) => {
+          if (mode === "umaban") return Number(a.dataset.umaban) - Number(b.dataset.umaban);
+          if (mode === "ninki") return Number(a.dataset.ninki) - Number(b.dataset.ninki) || Number(a.dataset.umaban) - Number(b.dataset.umaban);
+          if (mode === "value") return Number(b.dataset.value) - Number(a.dataset.value) || Number(a.dataset.ai) - Number(b.dataset.ai);
+          return Number(a.dataset.ai) - Number(b.dataset.ai) || Number(a.dataset.umaban) - Number(b.dataset.umaban);
+        });
+        cards.forEach((c) => cardsEl.appendChild(c));
+      });
+    });
+  }
+
+  syncStars();
+})();
+</script>
 {% endblock %}

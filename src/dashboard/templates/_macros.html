@@ -1,4 +1,4 @@
-{% macro waku(w, n) -%}<span class="waku w{{ w or 0 }}">{{ n }}</span>{%- endmacro %}
+{% macro waku(w, n, sm=False) -%}<span class="waku{{ ' sm' if sm else '' }} w{{ w or 0 }}">{{ n }}</span>{%- endmacro %}
 
 {% macro rank(g) -%}<span class="rank r{{ g or 'N' }}">{{ g or '?' }}</span>{%- endmacro %}
 

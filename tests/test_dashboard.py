@@ -143,8 +143,8 @@ class RankTests(unittest.TestCase):
         scales = R.build_scales([veteran, debut])
         params = {p.key: p for p in R.params_for(debut, scales)}
         self.assertIsNone(params["speed"].grade)
-        self.assertIsNone(params["record"].grade)
-        self.assertEqual(params["jockey"].grade, "F")
+        self.assertIsNone(params["stable"].grade)
+        self.assertEqual(params["team"].grade, "F")  # riders and trainers are rated for debut runners too
         self.assertEqual(R.form_for(debut, scales), ("未知", None))
         self.assertEqual(R.form_for(veteran, scales)[0], "普通")
 

@@ -8,39 +8,58 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="競馬AI">
 <script>document.documentElement.dataset.theme = localStorage.getItem("keiba-theme") || "dark";</script>
-<link rel="stylesheet" href="/static/style.css?v=1">
+<link rel="stylesheet" href="/static/style.css?v=2">
 <title>{% block title %}競馬AIダッシュボード{% endblock %}</title>
 </head>
 <body>
 <header class="top">
   <div class="bar">
     <a class="logo" href="/"><b>UMA</b>AI STABLE</a>
-    <nav class="tabs">{% for key, href, label in TABS %}<a href="{{ href }}{% if day is defined and key in ('today','jockeys') %}?d={{ day.day.isoformat() }}{% endif %}" class="{{ 'on' if tab == key }}">{{ label }}</a>{% endfor %}</nav>
+    <nav class="tabs" aria-label="メインナビゲーション">{% for key, href, label in TABS %}<a href="{{ href }}{% if day is defined and key in ('today','jockeys') %}?d={{ day.day.isoformat() }}{% endif %}" class="{{ 'on' if tab == key }}">{{ label }}</a>{% endfor %}</nav>
     <span class="sp"></span>
-    <span class="subtle mono hide-sm">{{ now.strftime('%m/%d %H:%M') }}</span>
-    <button class="iconbtn" id="theme" type="button" aria-label="ライトとダークを切り替える">◐</button>
+    <span class="clock mono hide-sm">{{ now.strftime('%m/%d %H:%M') }}</span>
+    <button class="iconbtn" id="theme" type="button" aria-label="ライトとダークを切り替える" title="テーマ切替">◐</button>
   </div>
   {% if day is defined and tab in ('today', 'jockeys') %}
-  <div class="days">{% for d in days %}<a href="{{ '/jockeys' if tab == 'jockeys' else '/' }}?d={{ d.isoformat() }}" class="{{ 'on' if d == day.day }}">{{ d|jdate }}</a>{% endfor %}</div>
+  <div class="days-wrap">
+    <div class="days" aria-label="開催日">{% for d in days %}{% set wd = d.weekday() %}<a href="{{ '/jockeys' if tab == 'jockeys' else '/' }}?d={{ d.isoformat() }}" class="{{ 'on ' if d == day.day }}{{ 'sun' if wd == 6 else ('sat' if wd == 5 else '') }}">{{ d|jdate }}</a>{% endfor %}</div>
+  </div>
   {% endif %}
 </header>
 <main>
 {% block main %}{% endblock %}
-<p class="foot">{{ now.strftime('%Y-%m-%d %H:%M') }} 表示。予想・オッズ・結果は自動の収集と予測が保存したファイルをそのまま読んでいます。ランクはその日の出走馬の中での位置です。</p>
+<p class="foot">{{ now.strftime('%Y-%m-%d %H:%M') }} 表示 · 予想・オッズ・結果は自動収集と予測の保存ファイルを参照しています。ランクは各レースの出走馬の中での相対位置です。</p>
 </main>
 <script>
-document.getElementById("theme").addEventListener("click", () => {
-  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = t; localStorage.setItem("keiba-theme", t);
-});
-document.querySelectorAll("svg.spark[data-v]").forEach((svg) => {
-  const v = svg.dataset.v.split(",").map(Number).filter((x) => x > 0);
-  if (v.length < 2) return;
-  const w = 90, h = 24, lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
-  const pts = v.map((x, i) => `${(i / (v.length - 1)) * (w - 4) + 2},${2 + ((x - lo) / span) * (h - 4)}`);
-  const down = v[v.length - 1] < v[0];  // オッズが下がった = 人気が上がった
-  svg.innerHTML = `<polyline fill="none" stroke-width="1.6" stroke="var(${down ? "--up" : "--ink3"})" points="${pts.join(" ")}"/>`;
-});
+(() => {
+  const btn = document.getElementById("theme");
+  const syncIcon = () => {
+    btn.textContent = document.documentElement.dataset.theme === "dark" ? "☀" : "☾";
+  };
+  syncIcon();
+  btn.addEventListener("click", () => {
+    const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = t;
+    localStorage.setItem("keiba-theme", t);
+    syncIcon();
+  });
+
+  document.querySelectorAll("svg.spark[data-v]").forEach((svg) => {
+    const v = svg.dataset.v.split(",").map(Number).filter((x) => x > 0);
+    if (v.length < 2) return;
+    const w = 84, h = 22, lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
+    const coords = v.map((x, i) => [
+      (i / (v.length - 1)) * (w - 8) + 4,
+      3 + ((x - lo) / span) * (h - 6)
+    ]);
+    const pts = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+    const [lx, ly] = coords[coords.length - 1];
+    const down = v[v.length - 1] < v[0];
+    const col = down ? "var(--up)" : "var(--ink3)";
+    svg.innerHTML = `<polyline fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke="${col}" points="${pts}"/><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="2.4" fill="${col}"/>`;
+  });
+})();
 </script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

@@ -112,7 +112,19 @@ def race(request: Request, race_key: str) -> HTMLResponse:
     if current is None:
         raise HTTPException(404, "このレースのデータがありません")
     same_venue = day.by_venue(current.venue)
-    return render(request, "race.html", "today", day=day, race=current, same_venue=same_venue)
+    idx = next((i for i, r in enumerate(same_venue) if r.race_key == race_key), -1)
+    prev_race = same_venue[idx - 1] if idx > 0 else None
+    next_race = same_venue[idx + 1] if 0 <= idx < len(same_venue) - 1 else None
+    return render(
+        request,
+        "race.html",
+        "today",
+        day=day,
+        race=current,
+        same_venue=same_venue,
+        prev_race=prev_race,
+        next_race=next_race,
+    )
 
 
 @app.get("/jockeys", response_class=HTMLResponse)
@@ -164,3 +176,9 @@ def guide(request: Request) -> HTMLResponse:
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
+
+
+# Muse(HANA スペース)向けの JSON(dashboard/muse_api.py)
+from dashboard.muse_api import router as _muse_router  # noqa: E402
+
+app.include_router(_muse_router)
