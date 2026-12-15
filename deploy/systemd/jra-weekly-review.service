@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly self-review: score last week's predictions, then have Claude write an introspection memo (read-only, no Discord)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/keiba-prediction-jvn
+Environment=TZ=Asia/Tokyo PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 scripts/review/weekly_review.py
+ExecStart=/usr/bin/python3 scripts/review/introspect.py
+TimeoutStartSec=2700

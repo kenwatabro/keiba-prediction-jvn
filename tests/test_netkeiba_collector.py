@@ -104,6 +104,16 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(statuses["202606050311:odds:t1:-30"], "superseded")
 
 
+def result_page(rows):
+    body = "".join('<tr  class="HorseList"><td>x</td></tr>' for _ in range(rows))
+    return f'<table id="All_Result_Table">{body}</table><table class="Payout_Detail_Table"></table>'.encode("utf-8")
+
+
+def shutuba_page(runners, cancelled=0):
+    rows = '<tr class="HorseList" id="tr_1"></tr>' * runners + '<tr class="HorseList Cancel" id="tr_9"></tr>' * cancelled
+    return f'<table><tr class="HorseList" role="row"></tr>{rows}</table>'  # template row must not count
+
+
 class FakeFetch:
     def __init__(self, responses):
         self.responses = list(responses)
@@ -144,7 +154,7 @@ class CollectorTests(unittest.TestCase):
         task, task_state = self.result_task()
         fetch = FakeFetch(
             [
-                ('<table class="Payout_Detail_Table">'.encode("utf-8"), "text/html; charset=utf-8"),
+                (result_page(16), "text/html; charset=utf-8"),
                 (b'{"status":"result"}', "application/json"),
             ]
         )
@@ -191,3 +201,33 @@ class CollectorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ResultCompletenessTests(unittest.TestCase):
+    setUp = CollectorTests.setUp
+    tearDown = CollectorTests.tearDown
+    result_task = CollectorTests.result_task
+    def test_provisional_top_five_is_kept_and_retried(self):
+        race_dir = self.day_dir / "202606050311"
+        race_dir.mkdir(parents=True)
+        (race_dir / "shutuba_m010_152000.html").write_text(shutuba_page(12, cancelled=1), encoding="utf-8")
+        task, task_state = self.result_task()
+        fetch = FakeFetch([(result_page(5), "text/html; charset=utf-8")])
+        Collector(self.day_dir, fetch, now_fn=lambda: self.now).run_task(task, task_state)
+        self.assertEqual(task_state["status"], "retrying")
+        self.assertIn("incomplete (5 rows)", task_state["last_error"])
+        self.assertEqual(len(list(race_dir.glob("result_*.html"))), 1)
+
+        later = self.now + timedelta(minutes=10)
+        fetch = FakeFetch([(result_page(12), "text/html; charset=utf-8"), (b"{}", "application/json")])
+        Collector(self.day_dir, fetch, now_fn=lambda: later).run_task(task, task_state)
+        self.assertEqual(task_state["status"], "done")
+        self.assertEqual(len(list(race_dir.glob("result_*.html"))), 2)
+
+    def test_incomplete_result_at_give_up_still_finishes(self):
+        task, task_state = self.result_task()
+        late = task.post_time + timedelta(minutes=175)
+        fetch = FakeFetch([(result_page(5), "text/html; charset=utf-8"), (b"{}", "application/json")])
+        Collector(self.day_dir, fetch, now_fn=lambda: late).run_task(task, task_state)
+        self.assertEqual(task_state["status"], "done")
+        self.assertIn("give-up", task_state["last_error"])

@@ -1,0 +1,56 @@
+import math
+import sys
+import unittest
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from dashboard import data as D  # noqa: E402
+from netkeiba.result import ResultRow  # noqa: E402
+from review import weekly as W  # noqa: E402
+
+
+def runner(umaban, prob, rank, odds, ninki, ai_rank, result=True):
+    r = D.Runner(umaban=umaban, waku=1, name=f"H{umaban}", horse_id="", sex_age="", futan=None, jockey="", jockey_code="", trainer_code="")
+    r.prob, r.ai_rank, r.odds = prob, ai_rank, odds
+    if result:
+        r.result = ResultRow(rank, str(rank), 1, umaban, "", f"H{umaban}", "", "", "", ninki, odds, None, [], None, None)
+    return r
+
+
+def race(runners, key="2026121306050401"):
+    return D.Race(race_key=key, race_id="202606050401", venue="中山", race_num=1, post_time="10:00", name="テスト",
+                  grade="", surface="芝", distance=1600, course_note="", baba="", runners=runners, stage="直前", finished=True)
+
+
+class SettleTests(unittest.TestCase):
+    def test_partial_result_is_not_settled(self):
+        # netkeiba's provisional page lists only the first five: the race must not count.
+        rs = [runner(1, 0.5, 1, 2.0, 1, 1), runner(2, 0.3, None, 4.0, 2, 2, result=False), runner(3, 0.2, 2, 6.0, 3, 3)]
+        self.assertIsNone(W.settle(race(rs)))
+
+    def test_tally_scores_top_pick_and_log_loss(self):
+        rs = [runner(1, 0.5, 2, 2.0, 1, 1), runner(2, 0.3, 1, 4.0, 2, 2), runner(3, 0.2, 3, 4.0, 3, 3)]
+        s = W.settle(race(rs))
+        t = W.Tally()
+        t.add(s)
+        d = t.as_dict()
+        self.assertEqual((d["races"], d["win"], d["top3"]), (1, 0, 1))
+        self.assertEqual(d["roi"], 0.0)
+        self.assertAlmostEqual(d["model_logloss"], -math.log(0.3))
+        self.assertAlmostEqual(d["market_logloss"], -math.log(0.25 / 1.0))
+
+    def test_market_saw_model_missed(self):
+        rs = [runner(1, 0.4, 5, 2.0, 1, 1)] + [runner(i, 0.1, i, 20.0, i, i) for i in range(2, 6)] + [runner(6, 0.05, 1, 5.0, 2, 6)]
+        m = W.misses([W.settle(race(rs))])
+        self.assertEqual(len(m["market_saw_model_missed"]), 1)
+        self.assertEqual(m["market_saw_model_missed"][0]["winner"]["umaban"], 6)
+
+    def test_markdown_renders_without_days(self):
+        review = W.WeeklyReview(end=D.date(2026, 12, 13), days=[])
+        self.assertIn("レースデータがありません", W.to_markdown(review))
+
+
+if __name__ == "__main__":
+    unittest.main()

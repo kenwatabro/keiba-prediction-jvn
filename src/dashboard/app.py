@@ -31,6 +31,7 @@ TABS = [
     ("today", "/", "レース"),
     ("jockeys", "/jockeys", "騎手"),
     ("history", "/history", "成績"),
+    ("review", "/review", "振り返り"),
     ("guide", "/guide", "見かた"),
 ]
 
@@ -134,6 +135,25 @@ def history(request: Request) -> HTMLResponse:
             setattr(total, attr, getattr(total, attr) + getattr(score, attr))
         total.payout += score.payout
     return render(request, "history.html", "history", rows=rows, total=total)
+
+
+@app.get("/review", response_class=HTMLResponse)
+def review(request: Request, w: str | None = None) -> HTMLResponse:
+    """Weekly review and Claude's introspection memo, as written by the Monday job (read-only)."""
+    base = D.DATA / "reviews"
+    weeks = sorted((p.name for p in base.glob("*") if (p / "review.md").exists()), reverse=True) if base.exists() else []
+    week = w if w in weeks else (weeks[0] if weeks else None)
+
+    def text(path: Path) -> str:
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
+    folder = base / week if week else None
+    return render(
+        request, "review.html", "review", weeks=weeks, week=week,
+        review_md=text(folder / "review.md") if folder else "",
+        introspection_md=text(folder / "introspection.md") if folder else "",
+        lessons_md=text(base / "lessons.md"),
+    )
 
 
 @app.get("/guide", response_class=HTMLResponse)

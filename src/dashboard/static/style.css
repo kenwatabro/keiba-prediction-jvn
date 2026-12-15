@@ -153,3 +153,6 @@ tbody tr:hover { background: var(--panel2); }
   .spot { grid-template-columns: 1fr; gap: 6px; } .spot > div:last-child { text-align: left !important; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Weekly review (markdown shown as text) */
+pre.md { white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 0.9rem; line-height: 1.6; margin: 0; overflow-x: auto; }

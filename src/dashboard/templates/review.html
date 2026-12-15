@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="days">{% for wk in weeks %}<a href="/review?w={{ wk }}" class="{{ 'on' if wk == week }}">〜{{ wk[5:].replace('-', '/') }}</a>{% endfor %}</div>
+{% if not week %}
+<section class="panel"><h2>振り返り</h2><p>まだ週次レビューがありません。毎週月曜 6:00 に前の週の分が作られます。</p></section>
+{% else %}
+<section class="panel"><h2>AI の内省メモ</h2>
+  {% if introspection_md %}<pre class="md">{{ introspection_md }}</pre>{% else %}<p>この週の内省メモはまだありません。</p>{% endif %}
+</section>
+<section class="panel"><h2>週次レビュー（集計）</h2><pre class="md">{{ review_md }}</pre></section>
+{% endif %}
+<section class="panel"><h2>採用した教訓</h2>
+  {% if lessons_md %}<pre class="md">{{ lessons_md }}</pre>{% else %}<p>data/reviews/lessons.md に、内省メモの「教訓候補」から採用したものを書き足していきます。</p>{% endif %}
+</section>
+{% endblock %}

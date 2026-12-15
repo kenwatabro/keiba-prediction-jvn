@@ -246,7 +246,35 @@ def next_wake_at(tasks: list[Task], state: dict[str, object]) -> datetime | None
 
 
 def is_result_final(page: str) -> bool:
+    """Payouts are posted: the order of the first finishers is official."""
     return "Payout_Detail_Table" in page
+
+
+RESULT_ROW_RE = re.compile(r'<tr\s+class="[^"]*HorseList')
+# Horse rows carry id="tr_<umaban>"; the page also has template rows with class HorseList.
+SHUTUBA_ROW_RE = re.compile(r'<tr\s+class="(HorseList[^"]*)"\s+id="tr_\d+"')
+
+
+def result_row_count(page: str) -> int:
+    return len(RESULT_ROW_RE.findall(page))
+
+
+def expected_runners(race_dir: Path) -> int | None:
+    """Runners still in the race, from the newest entry page; None when no entry page was saved."""
+    pages = sorted(race_dir.glob("shutuba_*.html"), key=lambda p: p.stat().st_mtime)
+    if not pages:
+        return None
+    classes = SHUTUBA_ROW_RE.findall(pages[-1].read_text(encoding="utf-8", errors="replace"))
+    return sum(1 for c in classes if "Cancel" not in c) or None
+
+
+def is_result_complete(page: str, expected: int | None) -> bool:
+    """The full finishing table is in, not just the provisional first five that netkeiba shows
+    right after the race (those pages already carry payouts)."""
+    if not is_result_final(page):
+        return False
+    rows = result_row_count(page)
+    return rows >= expected if expected else rows > 5
 
 
 class Fetcher:
@@ -308,6 +336,7 @@ class Collector:
         race_dir = self.day_dir / task.race_id
         task_state["attempts"] = int(task_state.get("attempts", 0)) + 1
         task_state["last_attempt_at"] = now.isoformat()
+        task_state["last_error"] = None
         try:
             if task.kind in ("shutuba", "past"):
                 url = (SHUTUBA_URL if task.kind == "shutuba" else PAST_URL).format(race_id=task.race_id)
@@ -325,7 +354,6 @@ class Collector:
                 self._run_result_task(task, task_state, race_dir, now, stamp)
             else:
                 raise ValueError(f"Unknown task kind: {task.kind}")
-            task_state["last_error"] = None
         except (HTTPError, URLError, TimeoutError, OSError) as exc:
             task_state["last_error"] = f"{type(exc).__name__}: {exc}"
             if task.kind == "result":
@@ -343,6 +371,13 @@ class Collector:
             self._schedule_result_retry(task, task_state, now)
             return
         task_state["paths"].append(str(path.relative_to(self.day_dir)))
+        if not is_result_complete(page, expected_runners(race_dir)):
+            # Keep the provisional page (the winner is already official) and come back for the full table.
+            task_state["last_error"] = f"result incomplete ({result_row_count(page)} rows)"
+            self._schedule_result_retry(task, task_state, now)
+            if task_state["status"] == "retrying":
+                return
+            task_state["last_error"] = f"result still incomplete at give-up ({result_row_count(page)} rows)"
         odds_url = ODDS_URL.format(race_id=task.race_id, odds_type="1")
         odds_path, _ = self.fetch_and_save(odds_url, race_dir / f"odds_t1_final_{stamp}.json", task.race_id, "odds_final", task)
         task_state["paths"].append(str(odds_path.relative_to(self.day_dir)))

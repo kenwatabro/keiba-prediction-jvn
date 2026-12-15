@@ -47,3 +47,13 @@ sudo tailscale serve --bg --https=10001 http://127.0.0.1:8772
 tailscale serve status
 ```
 iPhone は Safari で `https://<PC名>.<tailnet>.ts.net:10001/` → 共有 →「ホーム画面に追加」。
+
+## 振り返り（内省ループ）
+
+毎週月曜 6:00 に `jra-weekly-review.timer` が前の週（〜日曜）を振り返り、ダッシュボードの「振り返り」タブに出す。Discord には送らない。
+
+1. `scripts/review/weekly_review.py`: 予想と netkeiba の確定結果を突き合わせて `data/reviews/<日曜>/review.md`・`review.json` を書く（機械的な集計）。◎の成績、モデルと最終オッズ市場の対数損失、確率の較正、妙味買い、芝ダ・距離・頭数・場ごとの成績、見逃しと過信、データの欠けが入る。全頭の着順がそろったレースだけを数える。
+2. `scripts/review/introspect.py`: `claude -p` に読み取り専用ツール（Read/Grep/Glob）だけを渡し、レビューから気づき・仮説と検証案・運用の問題・教訓候補を `introspection.md` に書かせる。ファイルの変更、コマンド実行、マージ、デプロイはしない。
+3. 人が「教訓候補」から採用したものを `data/reviews/lessons.md` に書き足す。次の週の内省はこれを読んで、それに反する提案をしない。仮説の検証と取り込みは月次の再学習で行う。
+
+netkeiba は発走直後、払戻と上位 5 頭だけの速報ページを出す。収集は全頭の着順が出るまで 10 分おきに取り直す（3 時間で打ち切り）。それ以前に保存した速報版は `scripts/mini_raceday/backfill_results.py YYYYMMDD ...` で取り直せる。

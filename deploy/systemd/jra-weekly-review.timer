@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly self-review of race-day predictions (Mon 06:00)
+
+[Timer]
+OnCalendar=Mon *-*-* 06:00:00
+Persistent=true
+Unit=jra-weekly-review.service
+
+[Install]
+WantedBy=timers.target
