@@ -131,22 +131,65 @@ def available_days() -> list[date]:
     return sorted((datetime.strptime(n, "%Y%m%d").date() for n in names), reverse=True)
 
 
+AFTER_POST = "事後"
+
+
+def _parse_ts(value: Any) -> datetime | None:
+    try:
+        out = datetime.fromisoformat(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return out.replace(tzinfo=None) if out.tzinfo else out
+
+
+def _monitor_as_of(path: Path) -> datetime | None:
+    """data_as_of of a prediction_monitor JSON: when the prediction script ran."""
+    if not path.exists():
+        return None
+    match = re.search(r'"data_as_of":\s*"([^"]+)"', read_text(path))
+    return _parse_ts(match.group(1)) if match else None
+
+
+def made_after_post(rows: list[dict[str, str]], fallback: datetime | None = None) -> bool:
+    """The prediction was made at or after post time, so the odds it used are (near) final.
+    LiveOddsFetchedAt is when the prediction script read the odds, i.e. when it ran (JST); older
+    files without it fall back to the monitor's data_as_of."""
+    if not rows:
+        return False
+    made = [t for t in (_parse_ts(r.get("LiveOddsFetchedAt")) for r in rows) if t] or ([fallback] if fallback else [])
+    try:
+        hhmm = int(float(rows[0].get("HassoTime") or ""))
+        post = datetime.strptime(rows[0].get("RaceDate", ""), "%Y-%m-%d").replace(hour=hhmm // 100, minute=hhmm % 100)
+    except (TypeError, ValueError):
+        return False
+    return bool(made) and max(made) >= post
+
+
 def predictions_for(day: date) -> tuple[dict[str, list[dict[str, str]]], dict[str, str]]:
-    """RaceKey -> prediction rows, and RaceKey -> stage ("直前" or "朝の暫定")."""
+    """RaceKey -> prediction rows, and RaceKey -> stage: "直前", "朝の暫定", or "事後" when the
+    prediction was made after post time (a late package; it saw the final odds)."""
     stamp = day.strftime("%Y%m%d")
     by_race: dict[str, list[dict[str, str]]] = {}
     stage: dict[str, str] = {}
-    preview = DATA / "raceday" / stamp / "preview" / f"predictions_{stamp}.csv"
-    for row in read_csv(preview):
+    made_at: dict[str, datetime | None] = {}
+    preview_dir = DATA / "raceday" / stamp / "preview"
+    preview_as_of = _monitor_as_of(preview_dir / f"prediction_monitor_{stamp}.json")
+    for row in read_csv(preview_dir / f"predictions_{stamp}.csv"):
         by_race.setdefault(row["RaceKey"], []).append(row)
         stage[row["RaceKey"]] = "朝の暫定"
+        made_at[row["RaceKey"]] = preview_as_of
     output_dir = DATA / "raceday" / stamp / "output"
     if output_dir.exists():
         for path in output_dir.glob(f"predictions_{stamp}_*.csv"):
             rows = read_csv(path)
             if rows:
-                by_race[rows[0]["RaceKey"]] = rows
-                stage[rows[0]["RaceKey"]] = "直前"
+                key = rows[0]["RaceKey"]
+                by_race[key] = rows
+                stage[key] = "直前"
+                made_at[key] = _monitor_as_of(output_dir / f"prediction_monitor_{stamp}_{key}.json")
+    for key, rows in by_race.items():
+        if made_after_post(rows, made_at.get(key)):
+            stage[key] = AFTER_POST
     return by_race, stage
 
 
@@ -174,6 +217,7 @@ class Runner:
     drags: list[str] = field(default_factory=list)
     odds: float | None = None
     ninki: int | None = None
+    pred_odds: float | None = None  # the win odds the prediction itself used
     odds_trail: list[float] = field(default_factory=list)
     params: list[R.Param] = field(default_factory=list)
     form: str = "未知"
@@ -362,6 +406,7 @@ def build_race(race_key: str, card_rows: list[dict[str, str]], preds: list[dict[
             runner.mark = MARKS.get(runner.ai_rank or 0, "")
             runner.drivers = _split_terms(pred.get("ScoreDrivers", ""))
             runner.drags = _split_terms(pred.get("ScoreDrags", ""))
+            runner.pred_odds = _float(pred.get("LiveOddsDecimal")) or None
             nk_jockey = pred.get("NetkeibaJockey") or ""
             if not runner.jockey and nk_jockey and "\ufffd" not in nk_jockey:
                 runner.jockey = nk_jockey
@@ -479,6 +524,7 @@ class Score:
     stake: int = 0
     payout: float = 0.0
     top3_box_hit: int = 0  # winner was among the AI's top three
+    after_post: int = 0  # predictions made after post time: shown, never scored
 
     @property
     def win_rate(self) -> float | None:
@@ -499,6 +545,9 @@ def score_day(day: Day) -> Score:
     for race in day.races:
         top = race.top
         if top is None:
+            continue
+        if race.stage == AFTER_POST:
+            score.after_post += 1
             continue
         score.races += 1
         if not race.finished or top.result is None or top.result.rank is None:

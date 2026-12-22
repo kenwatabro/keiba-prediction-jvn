@@ -10,12 +10,13 @@
 #}
 <div class="dayhead">
   <h1>{{ day.day|jdate }}<span class="dayhead-sub">{{ day.venues|join('・') or '' }}{% if day.races %} · {{ day.races|length }}R{% endif %}</span></h1>
-  {% if score.settled %}
+  {% if score.settled or score.after_post %}
   <p class="dayscore">
     <span>AI◎ <b>{{ score.win }}</b>勝 / {{ score.settled }}R</span>
     <span>勝率 <b>{{ score.win_rate|pct }}</b></span>
     <span>複勝率 <b>{{ score.top3_rate|pct }}</b></span>
     <span>単勝回収 <b class="{{ 'up' if score.roi and score.roi >= 1 }}">{{ score.roi|pct }}</b></span>
+    {% if score.after_post %}<span class="subtle" title="パッケージが遅れ、発走後に作った予想は成績に数えない">事後予想 {{ score.after_post }}R は除外</span>{% endif %}
   </p>
   {% endif %}
 </div>
@@ -65,6 +66,7 @@
         {{ m.grade(race) }}
         <span class="tt-course {{ 'turf' if race.surface == '芝' else ('dirt' if race.surface == 'ダ' else '') }}">{{ race.surface }}{{ race.distance or '' }}</span>
         {% if st and st not in ('確定', '発走前') %}<span class="tt-state">{{ st }}</span>{% endif %}
+        {% if race.stage == '事後' %}<span class="tt-state" title="発走後に作った予想（成績に数えない）">事後</span>{% endif %}
       </span>
       <span class="tt-name">{{ race.name or '—' }}</span>
       <span class="tt-pick">

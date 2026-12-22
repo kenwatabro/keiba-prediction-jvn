@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch data/packages for a late weekend package
+
+[Path]
+PathChanged=%h/projects/keiba-prediction-jvn/data/packages
+Unit=jra-package-arrival.service
+
+[Install]
+WantedBy=paths.target

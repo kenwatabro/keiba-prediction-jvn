@@ -73,7 +73,7 @@
   </section>
 
   <section class="panel">
-    <h2>AI予想 <small>勝率予測{% if race.stage == '朝の暫定' %} · 馬体重発表前{% endif %}</small></h2>
+    <h2>AI予想 <small>勝率予測{% if race.stage == '朝の暫定' %} · 馬体重発表前{% elif race.stage == '事後' %} · 発走後に作成（最終オッズ込み・成績には数えない）{% endif %}</small></h2>
     {% if race.stage %}
     {% set ns = namespace(extra=0) %}
     <div class="table-wrap">

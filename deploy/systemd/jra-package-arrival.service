@@ -1,0 +1,10 @@
+[Unit]
+Description=Start the race-day runner and preview when a package for today arrives (no Discord)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/keiba-prediction-jvn
+Environment=TZ=Asia/Tokyo PYTHONUNBUFFERED=1
+EnvironmentFile=%h/projects/keiba-prediction-jvn/data/env/race-day.env
+ExecStart=/usr/bin/python3 scripts/mini_raceday/on_package_arrival.py
+TimeoutStartSec=600

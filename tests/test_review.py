@@ -54,3 +54,34 @@ class SettleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AfterPostTests(unittest.TestCase):
+    def rows(self, fetched):
+        return [{"RaceDate": "2026-12-20", "HassoTime": "1330", "LiveOddsFetchedAt": fetched}]
+
+    def test_prediction_after_post_time_is_flagged(self):
+        self.assertTrue(D.made_after_post(self.rows("2026-12-20T14:12:42+09:00")))
+        self.assertFalse(D.made_after_post(self.rows("2026-12-20T13:10:00+09:00")))
+
+    def test_monitor_time_is_used_when_rows_have_no_timestamp(self):
+        from datetime import datetime
+        rows = self.rows("")
+        self.assertTrue(D.made_after_post(rows, datetime(2026, 12, 20, 14, 0)))
+        self.assertFalse(D.made_after_post(rows, None))
+
+    def test_after_post_race_is_excluded_with_reason(self):
+        rs = [runner(1, 0.5, 1, 2.0, 1, 1), runner(2, 0.5, 2, 2.0, 2, 2)]
+        r = race(rs)
+        r.stage = D.AFTER_POST
+        self.assertIsNone(W.settle(r))
+        self.assertEqual(W.exclusion_reason(r), "発走後に作った予想")
+
+    def test_prediction_time_market_log_loss(self):
+        rs = [runner(1, 0.6, 1, 2.0, 1, 1), runner(2, 0.4, 2, 2.0, 2, 2)]
+        rs[0].pred_odds, rs[1].pred_odds = 4.0, (4.0 / 3)  # market then: 25% / 75%
+        t = W.Tally()
+        t.add(W.settle(race(rs)))
+        d = t.as_dict()
+        self.assertAlmostEqual(d["pred_market_logloss"], -math.log(0.25), places=6)
+        self.assertAlmostEqual(d["pred_model_logloss"], -math.log(0.6), places=6)

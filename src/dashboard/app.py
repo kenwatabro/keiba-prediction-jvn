@@ -155,7 +155,7 @@ def history(request: Request) -> HTMLResponse:
             continue
         score = D.score_day(day)
         rows.append((day, score))
-        for attr in ("races", "settled", "win", "top3", "stake", "top3_box_hit"):
+        for attr in ("races", "settled", "win", "top3", "stake", "top3_box_hit", "after_post"):
             setattr(total, attr, getattr(total, attr) + getattr(score, attr))
         total.payout += score.payout
     return render(request, "history.html", "history", rows=rows, total=total)
