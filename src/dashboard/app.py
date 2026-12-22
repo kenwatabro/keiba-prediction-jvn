@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -92,6 +92,23 @@ def race_state(race: D.Race, at: datetime) -> str:
     return "発走前"
 
 
+def missing_weekend_packages(at: datetime) -> list[date]:
+    """Weekend days still ahead (from Friday 18:00 on) that no package covers. The AI predicts a
+    race day only from the Friday package; when it is late the race-day jobs start on arrival
+    (jra-package-arrival.path), so this only tells the reader why marks are missing."""
+    today_ = at.date()
+    weekday = today_.weekday()  # Mon=0
+    if weekday == 4 and at.hour >= 18:
+        ahead = [today_ + timedelta(days=1), today_ + timedelta(days=2)]
+    elif weekday == 5:
+        ahead = [today_, today_ + timedelta(days=1)]
+    elif weekday == 6:
+        ahead = [today_]
+    else:
+        return []
+    return [d for d in ahead if D.package_for(d) is None]
+
+
 @app.get("/", response_class=HTMLResponse)
 def today(request: Request, d: str | None = None) -> HTMLResponse:
     day = D.load_day(pick_day(d))
@@ -104,7 +121,7 @@ def today(request: Request, d: str | None = None) -> HTMLResponse:
     race_nums = sorted({r.race_num for r in day.races})
     return render(
         request, "day.html", "today", day=day, score=D.score_day(day), states=states, next_race=next_race,
-        grid=grid, race_nums=race_nums,
+        grid=grid, race_nums=race_nums, missing_packages=missing_weekend_packages(at),
     )
 
 

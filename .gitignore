@@ -42,3 +42,4 @@ src/model/lgbm_win_model.txt
 src/model/lgbm_win_model.features.json
 
 .DS_Store
+!docs/van-exit-feature-inventory.md

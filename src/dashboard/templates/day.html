@@ -8,6 +8,9 @@
   - repetition: every cell has the same three lines (time, name, AI pick)
   - contrast: the next race and graded races stand out; finished races step back
 #}
+{% if missing_packages %}
+<p class="notice warn" role="status">今週末（{% for d in missing_packages %}{{ d|jdate }}{{ '・' if not loop.last }}{% endfor %}）の予想パッケージがまだ届いていません。届きしだい、AI予想が自動で始まります。</p>
+{% endif %}
 <div class="dayhead">
   <h1>{{ day.day|jdate }}<span class="dayhead-sub">{{ day.venues|join('・') or '' }}{% if day.races %} · {{ day.races|length }}R{% endif %}</span></h1>
   {% if score.settled or score.after_post %}

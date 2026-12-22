@@ -190,3 +190,22 @@ class RaceDayTests(unittest.TestCase):
                 self.assertEqual(D.available_days(), [date(2026, 12, 13), date(2026, 12, 12)])
             finally:
                 D.DATA = old
+
+
+class MissingPackageTests(unittest.TestCase):
+    def test_only_weekend_days_without_package_are_reported(self):
+        from datetime import datetime
+        from unittest import mock
+
+        try:
+            from dashboard import app as A
+        except ImportError as exc:  # fastapi/jinja2 live in the dashboard venv only
+            self.skipTest(f"dashboard deps missing: {exc}")
+
+        with mock.patch.object(A.D, "package_for", return_value=None):
+            fri_evening = datetime(2026, 12, 25, 19, 0, tzinfo=A.JST)
+            self.assertEqual([d.isoformat() for d in A.missing_weekend_packages(fri_evening)], ["2026-12-26", "2026-12-27"])
+            self.assertEqual(A.missing_weekend_packages(datetime(2026, 12, 23, 12, 0, tzinfo=A.JST)), [])
+            self.assertEqual(len(A.missing_weekend_packages(datetime(2026, 12, 27, 9, 0, tzinfo=A.JST))), 1)
+        with mock.patch.object(A.D, "package_for", return_value=object()):
+            self.assertEqual(A.missing_weekend_packages(datetime(2026, 12, 26, 9, 0, tzinfo=A.JST)), [])
