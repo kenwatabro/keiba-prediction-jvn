@@ -152,10 +152,10 @@ def load_race(day: str, race_dir: Path) -> Race | str:
     return race
 
 
-def load_archive(archive: Path) -> tuple[list[Race], dict[str, int]]:
+def load_archive(archive: Path, days: set[str] | None = None) -> tuple[list[Race], dict[str, int]]:
     races: list[Race] = []
     skipped: dict[str, int] = defaultdict(int)
-    for day_dir in sorted(p for p in archive.iterdir() if p.is_dir() and p.name.isdigit()):
+    for day_dir in sorted(p for p in archive.iterdir() if p.is_dir() and p.name.isdigit() and (days is None or p.name in days)):
         for race_dir in sorted(p for p in day_dir.iterdir() if p.is_dir() and len(p.name) == 12 and p.name.isdigit()):
             out = load_race(day_dir.name, race_dir)
             if isinstance(out, str):
@@ -224,6 +224,24 @@ def fav_table(races: list[Race], fresh_only: bool) -> list[str]:
             f"| {key} | {n} | {changed} ({changed / n:.0%}) | {win_from / n:.0%} | {win_final / n:.0%} |"
         )
     return lines
+
+
+def week_section(archive: Path, days: list[str], n_boot: int = 1000, seed: int = 0) -> list[str]:
+    """Markdown for the weekly review: market LL by how long before post the odds were taken.
+    Only snapshots that really were that fresh count (old init files repeat the T-60 odds)."""
+    races, _ = load_archive(archive, set(days))
+    if not races:
+        return []
+    rng = random.Random(seed)
+    return [
+        "### オッズの鮮度（市場LL）",
+        "",
+        "発走の何分前のオッズかで市場LLがどれだけ変わるか。予想は締切時点のオッズしか見られないので、"
+        "最終オッズの市場LLとの差のうち、この分はモデルの責任ではない。",
+        "",
+        *ll_table(races, ["m030", "m015", "m005", "m002", "final"], rng, n_boot, fresh_only=True),
+        "",
+    ]
 
 
 def build_report(archive: Path, n_boot: int, seed: int) -> str:
