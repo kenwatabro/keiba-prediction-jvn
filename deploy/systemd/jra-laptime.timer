@@ -1,0 +1,10 @@
+[Unit]
+Description=Check JRA for new per-horse lap times (daily 21:00; posted the day after GI races)
+
+[Timer]
+OnCalendar=*-*-* 21:00:00
+Persistent=true
+Unit=jra-laptime.service
+
+[Install]
+WantedBy=timers.target

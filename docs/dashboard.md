@@ -57,3 +57,13 @@ iPhone は Safari で `https://<PC名>.<tailnet>.ts.net:10001/` → 共有 →�
 3. 人が「教訓候補」から採用したものを `data/reviews/lessons.md` に書き足す。次の週の内省はこれを読んで、それに反する提案をしない。仮説の検証と取り込みは月次の再学習で行う。
 
 netkeiba は発走直後、払戻と上位 5 頭だけの速報ページを出す。収集は全頭の着順が出るまで 10 分おきに取り直す（3 時間で打ち切り）。それ以前に保存した速報版は `scripts/mini_raceday/backfill_results.py YYYYMMDD ...` で取り直せる。
+
+## JRA 各馬ラップタイム
+
+2026年のジャパンカップから、JRA は GI の翌日に各馬の区間ラップ（トラッキング由来の参考値）を
+PDF で公開している（https://www.jra.go.jp/datafile/seiseki/laptime/）。PDF は画像だけで文字がないため、
+`scripts/jra_laptime/fetch_laptime.py` が新しい PDF を `data/jra_laptime/raw/` に落とし、
+`claude -p`（Read のみ）に表を読ませて `data/jra_laptime/<race_id>.json` と `laps.csv` を作る。
+ラップの合計＝走破タイム、先頭3つ＝前半3F、最後の3つ・2つ＝上がり3F・2F の照合が合わない読み取りは捨てて
+1回だけやり直し、それでも駄目なら `failed.json` に残す。毎日 21:00 に `jra-laptime.timer` が回す（通知なし）。
+JRA は素の Python の User-Agent には 403 を返すので UA は `Mozilla/5.0`。
