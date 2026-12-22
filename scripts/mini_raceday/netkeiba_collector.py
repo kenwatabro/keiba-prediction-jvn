@@ -274,7 +274,15 @@ def is_result_complete(page: str, expected: int | None) -> bool:
     if not is_result_final(page):
         return False
     rows = result_row_count(page)
-    return rows >= expected if expected else rows > 5
+    if not (rows >= expected if expected else rows > 5):
+        return False
+    # The lap table comes a few minutes after the payouts. Jump races have none.
+    return "Race_HaronTime" in page or is_jump_race(page)
+
+
+def is_jump_race(page: str) -> bool:
+    data01 = re.search(r'<div class="RaceData01">(.*?)</div>', page, flags=re.DOTALL)
+    return bool(data01 and re.search(r"障\s*\d", re.sub(r"<[^>]+>", " ", data01.group(1))))
 
 
 class Fetcher:

@@ -1078,3 +1078,13 @@ pre.md { white-space: pre-wrap; word-break: break-word; font-family: inherit; fo
   .tt-pick .mono.subtle { display: none; }
   .tt-src { margin-left: 0; }
 }
+
+/* ラップ */
+.lap-line { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin-bottom:12px; }
+.lap-bars { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px; height:150px; align-items:end; }
+.lap-bar { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; min-width:0; }
+.lap-bar i { display:block; width:100%; max-width:42px; background:linear-gradient(180deg, var(--accent, #38bdf8), rgba(56,189,248,.25)); border-radius:6px 6px 2px 2px; }
+.lap-bar .lap-val { font-size:12px; margin-bottom:4px; }
+.lap-bar small { font-size:10px; color:var(--ink3); margin-top:4px; white-space:nowrap; }
+.lap-table td, .lap-table th { white-space:nowrap; }
+@media (max-width:640px) { .lap-bars { height:120px; gap:3px; } .lap-bar .lap-val { font-size:10px; } .lap-bar small { font-size:8.5px; } }

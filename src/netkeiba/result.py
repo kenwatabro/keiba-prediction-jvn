@@ -95,3 +95,59 @@ def parse_win_odds(payload: str) -> dict[int, tuple[float | None, int | None]]:
         ninki = int(values[2]) if len(values) > 2 and str(values[2]).isdigit() else None
         out[int(umaban)] = (win if win and win > 0 else None, ninki)
     return out
+
+
+@dataclass
+class RaceLaps:
+    """The race's official furlong splits (the leader's), from the ラップタイム table."""
+
+    pace: str  # netkeiba's pace call: S / M / H, "" when absent
+    segments: list[str]  # column headings: "200m", "400m", ... (first one can be "100m" etc.)
+    laps: list[float]  # sectional seconds per segment
+
+    @property
+    def total(self) -> float:
+        return round(sum(self.laps), 1)
+
+    def split(self, metres: int, last: bool) -> float | None:
+        """Time of the first/last `metres` when the segments line up with it (200m each)."""
+        n = metres // 200
+        if len(self.laps) < n or any(not s.endswith("m") for s in self.segments):
+            return None
+        dists = [int(s[:-1]) for s in self.segments]
+        widths = [b - a for a, b in zip([0] + dists, dists)]
+        part = widths[-n:] if last else widths[:n]
+        if any(w != 200 for w in part):
+            return None
+        return round(sum(self.laps[-n:] if last else self.laps[:n]), 1)
+
+
+def parse_laps(page: str) -> RaceLaps | None:
+    start = page.find("Race_HaronTime")
+    if start < 0:
+        return None
+    end = page.find("</table>", start)
+    table = page[start:end]
+    segments = [_strip(x) for x in re.findall(r"<th[^>]*>(.*?)</th>", table, flags=re.DOTALL)]
+    rows = re.findall(r'<tr class="HaronTime">(.*?)</tr>', table, flags=re.DOTALL)
+    if not segments or len(rows) < 2:
+        return None
+    laps = [_float(_strip(x)) for x in re.findall(r"<td[^>]*>(.*?)</td>", rows[1], flags=re.DOTALL)]
+    if len(laps) != len(segments) or any(x is None for x in laps):
+        return None
+    pace = re.search(r'RapPace_Title">\s*ペース:\s*<span>([^<]*)</span>', page)
+    return RaceLaps(pace=pace.group(1).strip() if pace else "", segments=segments, laps=[float(x) for x in laps])
+
+
+def parse_corners(page: str) -> dict[int, str]:
+    """{corner number: netkeiba's passing-order notation}, only corners the race runs through."""
+    start = page.find("Corner_Num")
+    if start < 0:
+        return {}
+    table = page[start:page.find("</table>", start)]
+    out: dict[int, str] = {}
+    for num, body in re.findall(r"<th><strong>(\d)</strong>コーナー</th>\s*<td>(.*?)</td>", table, flags=re.DOTALL):
+        text = re.sub(r"\s+", "", html.unescape(re.sub(r"<[^>]+>", "", body)))
+        if text:
+            out[int(num)] = text
+    return out

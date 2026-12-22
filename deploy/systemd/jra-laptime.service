@@ -1,9 +1,10 @@
 [Unit]
-Description=Collect JRA per-horse lap time PDFs (GI races) and transcribe them to data/jra_laptime/laps.csv
+Description=Build data/netkeiba_db from saved result pages, then collect JRA per-horse lap time PDFs (GI races)
 
 [Service]
 Type=oneshot
 WorkingDirectory=%h/projects/keiba-prediction-jvn
 Environment=TZ=Asia/Tokyo PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 scripts/mini_raceday/build_results_db.py
 ExecStart=/usr/bin/python3 scripts/jra_laptime/fetch_laptime.py
 TimeoutStartSec=3600

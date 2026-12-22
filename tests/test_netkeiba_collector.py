@@ -16,6 +16,7 @@ from netkeiba_collector import (  # noqa: E402
     RaceEntry,
     build_tasks,
     decode_body,
+    is_result_complete,
     load_state,
     next_wake_at,
     parse_race_list,
@@ -104,9 +105,11 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(statuses["202606050311:odds:t1:-30"], "superseded")
 
 
-def result_page(rows):
+def result_page(rows, laps=True, jump=False):
     body = "".join('<tr  class="HorseList"><td>x</td></tr>' for _ in range(rows))
-    return f'<table id="All_Result_Table">{body}</table><table class="Payout_Detail_Table"></table>'.encode("utf-8")
+    head = f'<div class="RaceData01"><span>{"障3000m" if jump else "芝1600m"}</span></div>'
+    lap = '<table class="RaceCommon_Table Race_HaronTime"></table>' if laps else ""
+    return f'{head}<table id="All_Result_Table">{body}</table><table class="Payout_Detail_Table"></table>{lap}'.encode("utf-8")
 
 
 def shutuba_page(runners, cancelled=0):
@@ -231,3 +234,13 @@ class ResultCompletenessTests(unittest.TestCase):
         Collector(self.day_dir, fetch, now_fn=lambda: late).run_task(task, task_state)
         self.assertEqual(task_state["status"], "done")
         self.assertIn("give-up", task_state["last_error"])
+
+
+class LapTableTests(unittest.TestCase):
+    def test_full_table_without_laps_is_not_complete_yet(self):
+        self.assertFalse(is_result_complete(result_page(16, laps=False).decode(), 16))
+        self.assertTrue(is_result_complete(result_page(16).decode(), 16))
+
+    def test_jump_race_needs_no_laps(self):
+        self.assertTrue(is_result_complete(result_page(12, laps=False, jump=True).decode(), 12))
+

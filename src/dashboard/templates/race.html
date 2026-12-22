@@ -180,6 +180,46 @@
 </div>
 
 {% if race.finished %}
+{% if race.laps %}
+<section class="panel" style="margin-top:18px">
+  <h2>ラップ <small>先頭の200mごとのタイム（公式）</small></h2>
+  <div class="lap-line">
+    {% if race.laps.pace %}<span class="chip">{{ race.laps.pace }}ペース</span>{% endif %}
+    {% set f3 = race.laps.split(600, False) %}{% set l3 = race.laps.split(600, True) %}
+    {% if f3 %}<span class="muted">前半3F <b class="mono">{{ f3|num }}</b></span>{% endif %}
+    {% if l3 %}<span class="muted">後半3F <b class="mono">{{ l3|num }}</b></span>{% endif %}
+    {% if f3 and l3 %}<span class="muted">{{ '前傾（前が苦しい）' if f3 < l3 - 1.0 else ('後傾（瞬発力勝負）' if f3 > l3 + 1.0 else '平均的') }}</span>{% endif %}
+  </div>
+  <div class="lap-bars" role="img" aria-label="ラップの棒グラフ（高いほど速い）">
+    {% for b in race.lap_bars %}
+    <div class="lap-bar"><span class="mono lap-val">{{ b.lap|num }}</span><i style="height: {{ (b.h * 100)|round(0) }}%"></i><small>{{ b.seg }}</small></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if race.horse_laps %}{% set hl = race.horse_laps %}
+<section class="panel" style="margin-top:18px">
+  <h2>各馬ラップ <small>JRA トラッキングの参考値（GⅠのみ公開）</small></h2>
+  <div class="table-wrap">
+    <table class="lap-table">
+      <thead><tr><th>着</th><th>馬</th>{% for seg in hl.segments %}<th class="r hide-sm">{{ seg }}</th>{% endfor %}<th class="r">前半3F</th><th class="r">上がり3F</th><th class="r">最高速</th></tr></thead>
+      <tbody>
+      {% for h in hl.horses %}{% set runner = by_umaban.get(h.umaban) %}
+        <tr>
+          <td class="mono">{{ h.finish or '—' }}</td>
+          <td><div style="display:flex;gap:7px;align-items:center">{{ m.waku(runner.waku if runner else None, h.umaban, sm=True) }}{{ h.horse }}</div></td>
+          {% for x in h.laps or [] %}<td class="r mono hide-sm">{{ x|num }}</td>{% endfor %}
+          <td class="r mono">{{ h.first_3f|num }}</td>
+          <td class="r mono">{{ h.last_3f|num }}</td>
+          <td class="r mono subtle">{{ h.vmax_last|num }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="subtle" style="margin-bottom:0">最高速は後半の最高速度（km/h）。走破タイム・上がり3F以外は衛星測位による推定で、誤差を含みます。</p>
+</section>
+{% endif %}
 <section class="panel" style="margin-top:18px">
   <h2>確定結果</h2>
   <div class="table-wrap">

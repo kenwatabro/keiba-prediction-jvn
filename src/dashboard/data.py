@@ -20,7 +20,9 @@ from pathlib import Path
 from typing import Any
 
 from netkeiba.past import PastHorse, parse_shutuba_past
-from netkeiba.result import ResultRow, is_final, parse_result, parse_win_odds
+import json
+
+from netkeiba.result import RaceLaps, ResultRow, is_final, parse_laps, parse_result, parse_win_odds
 from netkeiba.shutuba import parse_shutuba
 
 from dashboard import pace as P
@@ -257,6 +259,21 @@ class Race:
     pace: P.PaceCall | None = None
     formation: list[dict] = field(default_factory=list)
     finished: bool = False
+    laps: RaceLaps | None = None  # the race's furlong splits, once the result page has them
+    horse_laps: dict | None = None  # JRA per-horse lap sheet (GI only), data/jra_laptime/<race_id>.json
+
+    @property
+    def lap_bars(self) -> list[dict]:
+        """Splits scaled for a bar chart: a faster furlong draws a taller bar."""
+        if not self.laps:
+            return []
+        laps = self.laps.laps[1:] or self.laps.laps  # the first furlong starts from a standstill
+        lo, hi = min(laps), max(laps)
+        span = (hi - lo) or 1.0
+        return [
+            {"seg": seg, "lap": lap, "h": 0.25 + 0.75 * max(0.0, min(1.0, (hi - lap) / span)) if i else 0.2}
+            for i, (seg, lap) in enumerate(zip(self.laps.segments, self.laps.laps))
+        ]
 
     @property
     def label(self) -> str:
@@ -344,6 +361,21 @@ def _odds_trail(race_dir: Path) -> tuple[dict[int, tuple[float | None, int | Non
 @lru_cache(maxsize=256)
 def _parse_past_cached(path: str, mtime: int) -> list[PastHorse]:
     return parse_shutuba_past(read_text(Path(path)))
+
+
+@lru_cache(maxsize=256)
+def _parse_laps_cached(path: str, mtime: int) -> RaceLaps | None:
+    return parse_laps(read_text(Path(path)))
+
+
+def horse_laps_for(race_id: str) -> dict | None:
+    path = DATA / "jra_laptime" / f"{race_id}.json"
+    if not path.exists():
+        return None
+    try:
+        return json.loads(read_text(path))
+    except json.JSONDecodeError:
+        return None
 
 
 @lru_cache(maxsize=256)
@@ -454,6 +486,8 @@ def build_race(race_key: str, card_rows: list[dict[str, str]], preds: list[dict[
         pace=P.call_pace(styles) if styles else None,
         formation=P.formation(styles),
         finished=bool(results),
+        laps=_parse_laps_cached(str(result_path), _mtime(result_path)) if result_path and results else None,
+        horse_laps=horse_laps_for(race_id) if results else None,
     )
 
 
