@@ -85,3 +85,12 @@ class AfterPostTests(unittest.TestCase):
         d = t.as_dict()
         self.assertAlmostEqual(d["pred_market_logloss"], -math.log(0.25), places=6)
         self.assertAlmostEqual(d["pred_model_logloss"], -math.log(0.6), places=6)
+
+    def test_value_bets_use_prediction_time_odds(self):
+        rs = [runner(1, 0.5, 1, 3.0, 1, 1), runner(2, 0.3, 2, 6.0, 2, 2), runner(3, 0.2, 3, 9.0, 3, 3)]
+        # Final odds make all three look like value; at prediction time only horse 1 was.
+        rs[0].pred_odds, rs[1].pred_odds, rs[2].pred_odds = 3.0, 3.0, 4.0
+        v = W.value_bets([W.settle(race(rs))])
+        self.assertEqual((v["bets"], v["hits"]), (1, 1))
+        self.assertAlmostEqual(v["roi"], 3.0)
+

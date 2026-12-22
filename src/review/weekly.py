@@ -12,7 +12,8 @@ Sections:
   prediction-time market" is the model's own contribution and the rest is odds moving to the off.
 - Only predictions made before post time count. A late package can make the scripts predict races
   that already ran; those saw the final odds and would flatter the model ("事後", listed as excluded).
-- value: runners whose probability x odds was at least VALUE_LINE, bet 100 yen each at final odds.
+- value: runners whose probability x the odds the prediction used was at least VALUE_LINE, bet 100
+  yen each and paid at final odds.
 - segments: ◎ results and log loss split by surface, distance band, field size and venue.
 - misses: races the market saw and the model did not (the winner was a market favourite the model
   ranked low), and races where ◎ was a long shot that ran badly.
@@ -182,12 +183,14 @@ def calibration(settled: Iterable[Settled]) -> list[dict[str, Any]]:
 
 
 def value_bets(settled: Iterable[Settled]) -> dict[str, Any]:
+    """Bets the AI could actually have made: probability x the odds the prediction saw. Judging by
+    the final odds would pick runners the market drifted out after the prediction. Paid at the
+    final odds (what a win ticket pays). Races whose predictions carry no odds are skipped."""
     bets = hits = 0
     payout = 0.0
     for s in settled:
         for r in s.runners:
-            v = r.value
-            if v is None or v < VALUE_LINE:
+            if r.prob is None or not r.pred_odds or r.prob * r.pred_odds < VALUE_LINE:
                 continue
             bets += 1
             if r.result.rank == 1:
@@ -379,7 +382,7 @@ def to_markdown(review: WeeklyReview) -> str:
         lines.append(f"| {c['bucket']} | {c['runners']} | {_p(c['mean_prob'])} | {_p(c['win_rate'])} |")
 
     v = review.value
-    lines += ["", f"## 妙味買い（確率×オッズ ≥ {v['line']}）", "", f"{v['bets']} 頭・的中 {v['hits']}・回収率 {_p(v['roi'], 0)}", ""]
+    lines += ["", f"## 妙味買い（確率×予想時点のオッズ ≥ {v['line']}、払戻は確定オッズ）", "", f"{v['bets']} 頭・的中 {v['hits']}・回収率 {_p(v['roi'], 0)}", ""]
 
     titles = {"surface": "芝ダ", "distance": "距離", "field": "頭数", "venue": "場"}
     lines += ["## 切り口別", ""]
