@@ -24,6 +24,7 @@ import json
 
 from netkeiba.result import RaceLaps, ResultRow, is_final, parse_laps, parse_result, parse_win_odds
 from netkeiba.shutuba import parse_shutuba
+from keibabook.chokyo import HorseChokyo, normalise_name, parse_sheet
 
 from dashboard import pace as P
 from dashboard import ranks as R
@@ -231,6 +232,7 @@ class Runner:
     interval: str = ""
     past_runs: list[Any] = field(default_factory=list)
     result: ResultRow | None = None
+    chokyo: HorseChokyo | None = None  # hand-copied 競馬ブック 調教 note, data/keibabook_chokyo/*.md
     package_row: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -378,6 +380,24 @@ def horse_laps_for(race_id: str) -> dict | None:
         return None
 
 
+@lru_cache(maxsize=64)
+def _parse_chokyo_cached(path: str, mtime: int):
+    return parse_sheet(read_text(Path(path)))
+
+
+def chokyo_for(day: date, venue: str, race_num: int) -> dict[str, HorseChokyo]:
+    """調教 notes for one race keyed by horse name without spaces; a later file wins."""
+    found: dict[str, HorseChokyo] = {}
+    directory = DATA / "keibabook_chokyo"
+    if not directory.exists():
+        return found
+    for path in sorted(directory.glob("*.md")):
+        sheet = _parse_chokyo_cached(str(path), _mtime(path))
+        if sheet and sheet.day == day and sheet.venue == venue:
+            found.update(sheet.races.get(race_num, {}))
+    return found
+
+
 @lru_cache(maxsize=256)
 def _parse_result_cached(path: str, mtime: int) -> list[ResultRow]:
     page = read_text(Path(path))
@@ -407,6 +427,7 @@ def build_race(race_key: str, card_rows: list[dict[str, str]], preds: list[dict[
 
     umabans = sorted({int(float(r["Umaban"])) for r in card_rows} | set(nk_by_umaban) | set(past_by_umaban))
     card_by_umaban = {int(float(r["Umaban"])): r for r in card_rows}
+    chokyo = chokyo_for(day, JYO.get(race_id[4:6], ""), int(race_id[10:12]))
     runners: list[Runner] = []
     for umaban in umabans:
         card = card_by_umaban.get(umaban, {})
@@ -452,6 +473,7 @@ def build_race(race_key: str, card_rows: list[dict[str, str]], preds: list[dict[
             runner.sire, runner.damsire, runner.interval = ph.sire, ph.damsire, ph.interval
             runner.past_runs = ph.runs
         runner.result = result_by_umaban.get(umaban)
+        runner.chokyo = chokyo.get(normalise_name(runner.name))
         if runner.result and runner.result.rank_text in ("取消", "除外"):
             runner.cancelled = True
         runners.append(runner)
@@ -539,6 +561,8 @@ def _signature(day: date) -> tuple:
                     parts.append((str(path), _mtime(path)))
     for keys_file in (DATA / "packages").glob("*/racekeys_weekend.txt"):
         parts.append((str(keys_file), _mtime(keys_file)))
+    for note in (DATA / "keibabook_chokyo").glob("*.md"):
+        parts.append((str(note), _mtime(note)))
     return tuple(sorted(parts))
 
 

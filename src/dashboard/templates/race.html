@@ -165,6 +165,14 @@
       </div>
       {% endif %}
 
+      {% if r.chokyo %}{% set c = r.chokyo %}
+      <div class="chokyo {{ 'ck-up' if c.arrow == 'up' else ('ck-down' if c.arrow == 'down' else '') }}" title="競馬ブック調教（手入力）{% if c.note %}: {{ c.note }}{% endif %}">
+        <span class="subtle">調教</span>
+        <b>{{ '↗' if c.arrow == 'up' else ('↘' if c.arrow == 'down' else '→') }} {{ c.comment }}</b>
+        {% if c.work %}<span class="mono ck-work">{{ c.work.text }}</span>{% endif %}
+        {% if c.previous_only %}<span class="chip">前回分</span>{% endif %}
+      </div>
+      {% endif %}
       {% if r.past_runs %}<div class="tags"><span class="subtle">近走</span>{{ m.runs(r.past_runs) }}</div>{% endif %}
       {% if r.sire %}<div class="ex">父 {{ r.sire }}{% if r.damsire %} · 母父 {{ r.damsire }}{% endif %}</div>{% endif %}
 

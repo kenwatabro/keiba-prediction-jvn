@@ -1091,3 +1091,10 @@ pre.md { white-space: pre-wrap; word-break: break-word; font-family: inherit; fo
 
 .notice { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 13.5px; }
 .notice.warn { background: rgba(251, 191, 36, .12); border: 1px solid rgba(251, 191, 36, .45); color: #fde68a; }
+
+/* 調教 (hand-copied 競馬ブック notes) */
+.chokyo { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 12.5px; margin: 6px 0; }
+.chokyo b { font-weight: 600; }
+.chokyo.ck-up b { color: var(--up); }
+.chokyo.ck-down b { color: var(--down, #f87171); }
+.chokyo .ck-work { color: var(--muted, inherit); font-size: 11.5px; }
